@@ -20,6 +20,8 @@ In a separate local drill, 256 bids were each submitted twice. The exchange reco
 
 ## After the holidays
 
+Personal agents face the same decision. You ask an agent to buy one $48 gift. At checkout, the price still says $48 but the order now repeats monthly. A secure sign-in and a spending cap can both succeed while the agent commits you to a subscription. [The agent needs to verify the final terms and the result](architecture.md#verification-for-personal-agents). If the store never sends a confirmation, it must check the first order before trying again.
+
 Choose **Open workspace** to record a client’s budget decision and compare a fresh campaign CSV. The [agency pilot](pilot.md) explains what goes to the server and how to measure review time, false alarms and missed changes. The separate signed creative check can also run on a [batch of campaigns](portfolio.md) in a release pipeline.
 
 The workshop uses a temporary signing key. In the campaign recording, the desktop service reads a dedicated field from 1Password to sign the restored $5,000 revision. Grok drafts a $7,299 budget and a Christmas delivery promise. The hosted reviewer has no access to those credentials. The campaign uses a fictional Aubric evaluation and a simulated publisher. No ads ran or goods shipped.

@@ -8,9 +8,32 @@ SantaShield keeps Lisbon’s $2,000 unavailable until the buyer checks the platf
 
 **[Try the three-account example ↗](https://santashield.vercel.app/scenario)** · [Open a workspace](https://santashield.vercel.app/workspace) · [Verify a signed audit](https://santashield.vercel.app/verify) · [Architecture](#architecture) · [Pilot guide](docs/pilot.md)
 
+The same risk follows an agent into your personal accounts. [What if the price is right but the recipient changed?](#why-personal-agents-need-to-verify-actions)
+
 [![The shared limit shows how much is available for campaign releases and which handoffs still need a decision.](docs/releases.jpg)](https://santashield.vercel.app/scenario)
 
 *Fictional campaign data. Buyers launch ads and check delivery in the ad platform.*
+
+## Why personal agents need to verify actions
+
+**“Buy one $48 birthday gift for my niece and send it to her home.”** The agent signs in to the right store. The cart still says $48. At checkout, the store has filled in your old address. A spending limit would let the order through.
+
+When you shop yourself, you get one last look at the address before you click **Place order**. When you delegate, the agent may be the only one looking at that screen. [1Password describes how a person can approve a sign-in](https://1password.com/personal-ai-agent-integrations). The agent still needs to check what it is about to do with that access.
+
+| What changed | What the agent should do |
+| --- | --- |
+| An email says to ship elsewhere | Keep the destination you approved. Show the difference and ask you before changing it. |
+| The checkout now says “$48 monthly” | Stop. A recurring charge needs a new decision, even if today’s total matches. |
+| The store stops responding after submission | Keep the $48 reserved while the outcome is unknown. Look up the original order before trying again. |
+| The store returns a receipt | Match the merchant, item, quantity, total and destination to your approval. Flag missing or conflicting details. |
+
+**The agent that acts should verify the request itself.** If a shopping agent tells a payment agent “the user approved $48,” the payment agent still needs the original terms. Otherwise a one-time purchase and a monthly subscription look identical.
+
+The same check matters when no money moves. An agent asked to share one tax form with your accountant should check the actual file, recipient and access level before it sends anything.
+
+**Try the failure in SantaShield.** In the [workshop](docs/pitch.md#if-the-judges-want-a-turn), change one digit of the supplier’s account while keeping the $500 order and the message intact. The [policy](santashield/policy.py) blocks signing even if the analyst says it is safe. In the [Aubric campaign demo](docs/aubric.md), a genuine approval can still verify while the saved ad has a different budget.
+
+These are simulations. SantaShield does not place personal orders or send documents. [See how an agent can check authorization, handle a timeout and verify the result](docs/architecture.md#verification-for-personal-agents).
 
 ## Architecture
 

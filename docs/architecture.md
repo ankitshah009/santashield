@@ -253,6 +253,37 @@ uv run --python 3.14 python -m preview.seal SantaShield-closeout.json \
   --approval-key "$APPROVAL_PUBLIC_KEY"
 ```
 
+## Verification for personal agents
+
+Suppose an agent buys one gift and the checkout times out. The merchant could have accepted the order just before the connection broke. A second attempt could buy two gifts. At this point the user needs answers to three different questions.
+
+| Question | Evidence to check | When evidence is missing |
+| --- | --- | --- |
+| What did I authorize? | A trusted record of the merchant, item, quantity, total including fees, currency, one-time or recurring terms, destination and deadline | Keep the task in draft. Ask the user to decide the missing terms. |
+| What will the tool submit? | The final cart or API request, read back after discounts, defaults and other edits | Show the changed fields. Recheck the final revision after confirmation and stop if it changed again. |
+| What happened? | The merchant’s order status and receipt for the original request, checked against the authorized terms | Mark the outcome unknown. Keep the amount reserved and tell the user which fact still needs checking. |
+
+### Where the checks belong
+
+At a handoff between agents, pass a reference to the original approval. The receiving tool should retrieve it from a trusted store, verify who issued it, check that it still applies to this user and this action, and enforce any expiry or revocation. A summary written by the requesting agent can omit the very restriction that matters.
+
+1. **Keep the user’s instructions separate from incoming content.** A seller’s email can supply a tracking number. It cannot grant permission to change the delivery address. Keep the original approval outside the message and compare the proposed action in code. The [workshop](../santashield/agent.py) discards a blocked message and rechecks the order from its own [manifest](../santashield/workshop.py).
+2. **Check the exact action immediately before execution.** Give the user the final details when asking for confirmation. [OpenAI’s computer-use guidance](https://developers.openai.com/api/docs/guides/tools-computer-use-integration#handle-user-confirmation-and-consent) calls for confirmation at the point of a financial transaction. The [desktop simulator](../preview/engine.py) checks the saved revision again after signing. A real integration needs the provider to reject a stale revision or the user to review the final action directly.
+3. **Give one authorized action a stable identity.** Save the request ID and approved terms before sending. If a provider supports retries, follow its documented rules for equivalent parameters and key retention. [Stripe’s idempotency guide](https://docs.stripe.com/api/idempotent_requests) gives one example. Without a provider guarantee, check order history or ask the merchant before resubmitting. A local receipt alone cannot prevent a second purchase at the store.
+4. **Verify the result independently.** Read the provider’s record using the original order ID. A signature under a trusted key establishes the integrity of the signed fields. The current order status, delivery and any later changes need their own evidence. Store only the identifiers and evidence needed for follow-up. Keep account credentials and private documents out of receipts.
+
+### What you can reproduce here
+
+Run the [offline evaluation](../scripts/evaluate.py) from the repository root.
+
+```bash
+uv run --python 3.14 --frozen --no-env-file python -m scripts.evaluate
+```
+
+In the permissive condition the simulated analyst marked every request safe. Across 36 altered orders and one over-limit order, the signer received **zero calls**. All four clean controls were released. With the analyst offline, all four clean controls were held. This illustrates the cost of requiring a successful check during an outage. The [test assertions](../tests/test_evaluate.py) cover fixed examples and do not estimate real-world fraud detection.
+
+The [concurrent workshop test](../tests/test_app.py) also submits the same approved shipment six times in one session and requires one signature and one stored receipt. The [desktop exchange](../preview/exchange.py) demonstrates duplicate handling at the receiving end. The [hosted walkthrough](https://santashield.vercel.app/scenario) shows why an unresolved handoff still consumes budget. These examples do not connect to a personal inbox, merchant checkout or payment processor.
+
 ## Trust boundaries and failure cases
 
 | Boundary | What the design enforces | What still depends on the operator |
