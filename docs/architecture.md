@@ -2,6 +2,10 @@
 
 Start with the decision you need to make. A budget workspace compares campaign rows with a client’s recorded decision. The independent file checker verifies a creative against a signed manifest. A publisher simulator demonstrates how a system with control over launch and settlement could enforce that manifest.
 
+[![Campaign data flows from the buyer and client through the hosted API into an encrypted record and downloadable report. The separate desktop process checks a signed creative.](architecture.svg)](architecture.svg)
+
+The hosted workspace receives the campaign CSV when the buyer submits it. The [optional Meta exporter](../scripts/pull_meta_budgets.py) runs on the buyer’s machine, so the access token stays there. The buyer retains control of the ad account throughout.
+
 ## Campaign budget workspaces
 
 The [buyer workspace](../site/app/workspace/Register.tsx) and [client review](../site/app/approve/page.tsx) use a dedicated [Next.js API](../site/app/workspace/api/route.ts). They can operate without a reviewer session, WorkOS, Grok or a desktop vault.

@@ -4,11 +4,19 @@
 
 SantaShield flags that extra zero before launch. Paid media teams collect client decisions, compare campaign exports and share a report showing what changed.
 
-**[Open a workspace ↗](https://santashield.vercel.app/workspace)** · [Try the fictional campaign](https://santashield.vercel.app/) · [Run a two-week pilot](docs/pilot.md) · [Explore the architecture](docs/architecture.md)
+**[Open a workspace ↗](https://santashield.vercel.app/workspace)** · [Try the fictional campaign](https://santashield.vercel.app/) · [Architecture diagram](#architecture) · [Run a two-week pilot](docs/pilot.md)
 
 [![The buyer’s workspace shows five approval requests. One of three exported campaigns needs review.](docs/workspace.jpg)](https://santashield.vercel.app/workspace)
 
 *Example workspace with fictional clients. The buyer can open the latest report or look up an earlier decision by campaign ID.*
+
+## Architecture
+
+The client reviews the media plan through a one-use link. The buyer then uploads a fresh export of the ad settings. SantaShield compares each campaign with its approval and flags differences before launch.
+
+[![The Next.js workspace compares a client decision with campaign CSV rows, saves encrypted history in private Vercel Blob and returns a report. The separate desktop simulator checks signed creative revisions.](docs/architecture.svg)](docs/architecture.svg)
+
+[Open the full diagram](docs/architecture.svg) · [Follow a request through the API](docs/architecture.md#campaign-budget-workspaces) · [Trace desktop signing and settlement](docs/architecture.md#desktop-launch-and-settlement)
 
 ## From a media plan to a launch decision
 

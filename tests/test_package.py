@@ -165,6 +165,7 @@ def test_preview_includes_the_reviewed_app_drill_and_tests(project):
     assert {
         ".github/workflows/verify.yml",
         "docs/architecture.md",
+        "docs/architecture.svg",
         "docs/landing.jpg",
         "docs/pilot.md",
         "docs/portfolio.md",

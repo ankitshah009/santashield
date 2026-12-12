@@ -13,6 +13,7 @@ FILES = (
     "README.md",
     "demo",
     "docs/architecture.md",
+    "docs/architecture.svg",
     "docs/aubric.md",
     "docs/event.md",
     "docs/landing.jpg",
