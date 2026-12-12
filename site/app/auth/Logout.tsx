@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { ArrowRight, FileCheck2, KeyRound, LoaderCircle, LogOut, X } from 'lucide-react'
 import Files from '../../components/Files'
 import type { Role } from '../../lib/auth'
@@ -204,10 +205,18 @@ export function LoginControls({ desktop }: { desktop: boolean }) {
   const [files, setFiles] = useState(false)
   return (
     <div className={styles.entry}>
+      <Link
+        className={styles.try}
+        id="open-budgets"
+        href={desktop ? 'https://santashield.vercel.app/workspace' : '/workspace'}
+        prefetch={false}
+      >
+        Open workspace <ArrowRight aria-hidden />
+      </Link>
       <button
         type="button"
         id="try-campaign"
-        className={styles.try}
+        className={styles.secondary}
         disabled={!!pending}
         onClick={() => {
           if (desktop) window.location.hash = 'launch'
@@ -220,22 +229,19 @@ export function LoginControls({ desktop }: { desktop: boolean }) {
             <LoaderCircle className="spin" />
           </>
         ) : (
-          <>
-            Review flagged ad
-            <ArrowRight aria-hidden />
-          </>
+          <>Try the demo</>
         )}
       </button>
       <button
         type="button"
         id="check-export"
-        className={styles.secondary}
+        className={styles.fileLink}
         aria-haspopup="dialog"
         disabled={!!pending}
         onClick={() => setFiles(true)}
       >
         <FileCheck2 aria-hidden />
-        Check my files
+        Check my files against signed creative approval
       </button>
       {error && (
         <p role="alert" id="review-error" className={styles.error}>

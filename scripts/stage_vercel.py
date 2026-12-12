@@ -25,6 +25,19 @@ ENTRY_POINTS = {
     "site/app/auth/session/route.ts",
     "site/app/api/[action]/route.ts",
     "site/app/operator/page.tsx",
+    "site/app/approve/page.tsx",
+    "site/app/workspace/page.tsx",
+    "site/app/workspace/Register.tsx",
+    "site/app/workspace/Reports.tsx",
+    "site/app/workspace/Controls.tsx",
+    "site/app/workspace/workspace.module.css",
+    "site/app/workspace/api/route.ts",
+    "site/lib/budget-import.ts",
+    "site/lib/check-export.ts",
+    "site/lib/register-auth.ts",
+    "site/lib/register-engine.ts",
+    "site/lib/register-store.ts",
+    "site/lib/register-types.ts",
     "site/lib/hosted.ts",
     "site/lib/auth.ts",
     "site/lib/assets.ts",
@@ -32,6 +45,15 @@ ENTRY_POINTS = {
     "site/package.json",
     "site/package-lock.json",
     "site/proxy.ts",
+}
+SITE_CONFIG = {
+    "eslint.config.mjs",
+    "next.config.ts",
+    "package-lock.json",
+    "package.json",
+    "proxy.ts",
+    "tsconfig.json",
+    "vercel.json",
 }
 
 
@@ -85,6 +107,14 @@ def stage(root: Path) -> Path:
             path = Path(name).relative_to("site")
             if any(part.startswith(".") or part == "node_modules" for part in path.parts):
                 raise ValueError("Hidden files and dependencies must stay outside the deployment.")
+            # Tests ship with the reviewed source, never with the hosted application.
+            if path.parts[0] == "tests":
+                continue
+            if path.as_posix() not in SITE_CONFIG and (
+                path.parts[0] not in {"app", "components", "lib"}
+                or path.suffix not in {".ts", ".tsx", ".css"}
+            ):
+                raise ValueError("Only runtime source and project config belong in the site.")
             target = project / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(source(root, name))

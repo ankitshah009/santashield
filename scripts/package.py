@@ -16,10 +16,12 @@ FILES = (
     "docs/aubric.md",
     "docs/event.md",
     "docs/landing.jpg",
+    "docs/pilot.md",
     "docs/pitch.md",
     "docs/portfolio.md",
     "docs/preview.jpg",
     "docs/submission.md",
+    "docs/workspace.jpg",
     "examples/campaign/clearance.json",
     "examples/campaign/copy.txt",
     "examples/campaign/creative.png",
@@ -79,6 +81,7 @@ FILES = (
     "scripts/check_receipts.py",
     "scripts/check_tools.py",
     "scripts/check_ui.py",
+    "scripts/check_workspace.py",
     "scripts/doctor.py",
     "scripts/evaluate.py",
     "scripts/export_proof.py",
@@ -86,11 +89,13 @@ FILES = (
     "scripts/package.py",
     "scripts/portfolio.py",
     "scripts/preview_drill.py",
+    "scripts/pull_meta_budgets.py",
     "scripts/rehearse.py",
     "scripts/screens.py",
     "scripts/stage_vercel.py",
     "scripts/verify_launch.py",
     "site/app/api/[action]/route.ts",
+    "site/app/approve/page.tsx",
     "site/app/auth/Logout.tsx",
     "site/app/auth/callback/route.ts",
     "site/app/auth/logout/route.ts",
@@ -110,6 +115,12 @@ FILES = (
     "site/app/operator/page.tsx",
     "site/app/page.tsx",
     "site/app/static/[name]/route.ts",
+    "site/app/workspace/Controls.tsx",
+    "site/app/workspace/Register.tsx",
+    "site/app/workspace/Reports.tsx",
+    "site/app/workspace/api/route.ts",
+    "site/app/workspace/page.tsx",
+    "site/app/workspace/workspace.module.css",
     "site/components/Budget.tsx",
     "site/components/Desk.tsx",
     "site/components/DesktopEntry.tsx",
@@ -124,14 +135,25 @@ FILES = (
     "site/lib/auth.ts",
     "site/lib/bridge.ts",
     "site/lib/browser-session.ts",
+    "site/lib/budget-import.ts",
+    "site/lib/check-export.ts",
     "site/lib/files.ts",
     "site/lib/hosted.ts",
     "site/lib/proof.ts",
     "site/lib/receipts.ts",
+    "site/lib/register-auth.ts",
+    "site/lib/register-engine.ts",
+    "site/lib/register-store.ts",
+    "site/lib/register-types.ts",
     "site/next.config.ts",
     "site/package-lock.json",
     "site/package.json",
     "site/proxy.ts",
+    "site/tests/budget-import.test.mjs",
+    "site/tests/check-export.test.mjs",
+    "site/tests/register-api.test.mjs",
+    "site/tests/register-engine.test.mjs",
+    "site/tests/register-store.test.mjs",
     "site/tsconfig.json",
     "site/vercel.json",
     "tests/test_activation.py",
@@ -155,6 +177,7 @@ FILES = (
     "tests/test_preview_engine.py",
     "tests/test_proof.py",
     "tests/test_providers.py",
+    "tests/test_pull_meta_budgets.py",
     "tests/test_race.py",
     "tests/test_reconcile.py",
     "tests/test_seal.py",
@@ -165,13 +188,17 @@ FILES = (
     "uv.lock",
 )
 
-# Fail without printing the match if a provider token, session secret or private
-# key is pasted into an approved file. Generated state stays outside FILES.
+# Fail without printing the match if a credential or active invitation is
+# pasted into an approved file. Generated state stays outside FILES.
 SENSITIVE = re.compile(
-    rb"\b(?:xai-|ops_|opsv_|sk-|vcp_)[A-Za-z0-9_.-]{24,}"
+    rb"\b(?:xai-|ops_|opsv_|sk-|vcp_|vercel_blob_rw_)[A-Za-z0-9_.-]{24,}"
     rb"|-----BEGIN [ A-Z]*PRIVATE KEY-----"
+    rb"|/approve#[a-f0-9]{64}\.[a-f0-9]{32}\.[A-Za-z0-9_-]{43}"
+    rb"""|(?i:\b(?:__Host-santa-workspace|workspace[-_ ](?:access[-_ ])?code))"""
+    rb"""['"]?\s*[:=]\s*['"]?[a-f0-9]{64}"""
     rb"|\b(?:SANTA_(?:SESSION_SECRET|BRIDGE_TOKEN|OPERATOR_CODE|OPERATOR_HASH)"
-    rb"|VERCEL_TOKEN|XAI_API_KEY|OP_SERVICE_ACCOUNT_TOKEN|WORKOS_API_KEY)"
+    rb"|VERCEL_TOKEN|XAI_API_KEY|OP_SERVICE_ACCOUNT_TOKEN|WORKOS_API_KEY"
+    rb"|META_ACCESS_TOKEN|BLOB_READ_WRITE_TOKEN)"
     rb"""['"]?\s*[:=]\s*['"]?[A-Za-z0-9+/_=.\-]{24,}"""
 )
 

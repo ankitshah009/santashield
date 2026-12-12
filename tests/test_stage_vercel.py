@@ -30,14 +30,28 @@ def project(tmp_path):
 
 
 def test_staging_only_selected_sources_and_verified_public_fixtures(project):
-    for name in (".env", "site/.env", "site/lib/hidden.ts", ".local/issuer.seed", "site/.npmrc"):
+    for name in (
+        ".env",
+        "site/.env",
+        "site/lib/hidden.ts",
+        ".local/issuer.seed",
+        "site/.npmrc",
+        "site/.vercel/project.json",
+        "site/register/users.bin",
+        "site/app/workspace/client.csv",
+        "site/tests/fixture.data",
+    ):
         path = project / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("private")
     output = stage(project)
     assert output.parent == project / ".local"
     assert {str(f.relative_to(output)) for f in output.rglob("*") if f.is_file()} == (
-        {name.removeprefix("site/") for name in FILES if name.startswith("site/")}
+        {
+            name.removeprefix("site/")
+            for name in FILES
+            if name.startswith("site/") and not name.startswith("site/tests/")
+        }
         | {"static-assets/" + name for name in STATIC}
         | {"fixtures/" + name for name in (*SAMPLE, "example.zip", "race.json")}
     )
@@ -79,7 +93,19 @@ def test_unsafe_source_or_output_stops_the_stage(project, monkeypatch):
         stage(project)
 
 
-def test_missing_login_route_blocks_staging(project, monkeypatch):
-    monkeypatch.setattr(stage_vercel, "FILES", set(FILES) - {"site/app/login/page.tsx"})
+@pytest.mark.parametrize(
+    "name", ["site/app/login/page.tsx", "site/app/approve/page.tsx", "site/lib/register-store.ts"]
+)
+def test_missing_entrypoint_blocks_staging(project, monkeypatch, name):
+    monkeypatch.setattr(stage_vercel, "FILES", set(FILES) - {name})
     with pytest.raises(ValueError, match="Incomplete"):
+        stage(project)
+
+
+@pytest.mark.parametrize("name", ["site/app/workspace/client.csv", "site/register/state.bin"])
+def test_deployment_rejects_customer_data_even_on_an_expanded_source_list(
+    project, monkeypatch, name
+):
+    monkeypatch.setattr(stage_vercel, "FILES", (*FILES, name))
+    with pytest.raises(ValueError, match="runtime source"):
         stage(project)

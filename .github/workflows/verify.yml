@@ -37,6 +37,11 @@ jobs:
           npm run build
           npm run lint
           npm run typecheck
+      - name: Check budget imports, approvals and encrypted storage
+        working-directory: site
+        run: |
+          node --experimental-strip-types --test \
+            --test-concurrency="$(node -p 'require("node:os").availableParallelism()')" tests/*.test.mjs
       - name: Cross-check Python receipts with WebCrypto
         run: uv run --python 3.14 --frozen python -m scripts.check_receipts
       - name: Install Chromium
@@ -60,4 +65,37 @@ jobs:
           failed=0
           wait "$publisher" || failed=1
           wait "$tools" || failed=1
+          exit "$failed"
+      - name: Test hosted review and buyer workspaces on loopback
+        shell: bash
+        env:
+          UV_OFFLINE: "1"
+          SANTA_HOSTED: "1"
+        run: |
+          set -euo pipefail
+          stage="$(uv run --python 3.14 --frozen --no-sync python -m scripts.stage_vercel)"
+          SANTA_SESSION_SECRET="$(openssl rand -hex 32)"
+          SANTA_REGISTER_DIR="$(mktemp -d)"
+          export SANTA_SESSION_SECRET SANTA_REGISTER_DIR
+          (
+            cd "$stage"
+            npm ci --prefer-offline --no-fund --no-audit
+            npm run build
+          )
+          (
+            cd "$stage"
+            exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 8146
+          ) &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          origin=http://127.0.0.1:8146
+          curl --fail --silent --show-error --retry 45 --retry-delay 1 --retry-connrefused \
+            --max-time 5 --output /dev/null "$origin/login"
+          uv run --python 3.14 --frozen --no-sync python -m scripts.check_hosted "$origin" &
+          reviewer=$!
+          uv run --python 3.14 --frozen --no-sync --no-env-file python -m scripts.check_workspace "$origin" &
+          workspace=$!
+          failed=0
+          wait "$reviewer" || failed=1
+          wait "$workspace" || failed=1
           exit "$failed"

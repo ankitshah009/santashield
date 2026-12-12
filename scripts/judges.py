@@ -180,11 +180,11 @@ SantaShield reads back the creative, copy and seven launch settings, then pauses
 <span class="kicker">Try the simulator</span>
 <h2 id="try">Can a retry charge twice?</h2>
 <p>For a browser walkthrough, visit <code>https://santashield.vercel.app</code>
-and choose <strong>Review flagged ad</strong>. The hosted race replays signed snapshots.</p>
+and choose <strong>Try the demo</strong>. The hosted race replays signed snapshots.</p>
 <p>Install <strong>uv, Node.js 22.14 or newer and npm</strong>. Unzip the source and run
 <code>./preview/run offline</code> from the <code>santashield</code> folder.
 First setup may need internet access. Open <code>127.0.0.1:8130</code> in Chrome.</p>
-<p>Choose <strong>Review flagged ad</strong>, then <strong>Shared budget → Start race</strong>.
+<p>Choose <strong>Try the demo</strong>, then <strong>Shared budget → Start race</strong>.
 Four buyers ask for $2,000 each.
 Two fit. One worker crashes after delivery. Choose <strong>Retry safely</strong> and count
 the receipts. Still two. Now <strong>Revoke approval</strong> and watch even $1 fail.</p>

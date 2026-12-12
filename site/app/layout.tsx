@@ -5,7 +5,7 @@ import './budget.css'
 export const metadata: Metadata = {
   title: 'SantaShield — Campaign review by Aubric',
   description:
-    'Review a publisher change against the signed campaign and authorize the exact ad you approved.',
+    'Collect client decisions, compare campaign budgets and export a review record before launching ads.',
   icons: { icon: '/static/mark.svg' },
   robots: { index: false, follow: false },
 }

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -734,6 +735,12 @@ export default function Desk({ role }: { role?: Role }) {
             )}
             <footer>
               <span>Fictional campaign · No real ad spend</span>
+              <Link
+                prefetch={false}
+                href={role ? '/workspace' : 'https://santashield.vercel.app/workspace'}
+              >
+                Open budget workspace <ArrowUpRight />
+              </Link>
               <span>
                 Built by{' '}
                 <a href="https://aubric.ai" target="_blank" rel="noreferrer">

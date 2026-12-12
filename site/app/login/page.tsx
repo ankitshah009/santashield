@@ -6,7 +6,7 @@ import UseCase from '../../components/UseCase'
 export const metadata = {
   title: 'SantaShield by Aubric | Campaign approvals for media buyers',
   description:
-    'Compare your approved ad with the publisher’s saved copy, destination and budget. Review a $45,000 discrepancy before launch.',
+    'Request client approval and compare ad campaign exports against the exact budget, currency and period approved.',
 }
 
 export default async function Login({

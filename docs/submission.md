@@ -10,7 +10,7 @@ On desktop, Grok can draft a change. A person chooses whether to save it. Only a
 
 ## The part to try live
 
-Open [SantaShield](https://santashield.vercel.app/) and choose **Review flagged ad** to compare the approved campaign with the publisher’s version. Or choose **Check my files** to verify an actual export on your device.
+Open [SantaShield](https://santashield.vercel.app/) and choose **Try the demo** to compare the approved campaign with the publisher’s version. Choose **Check my files** to verify a signed creative export on your device.
 
 Choose **Shared budget → Start race** on desktop or **Replay race** for the signed recording on the hosted site. Four buying processes each request $2,000 against one signed $5,000 approval. Two get through. One worker exits after delivery, before the controller gets its receipt. The controller keeps the amount reserved. **Retry safely** retrieves the original receipt. **Revoke approval** blocks even $1 of the $1,000 left over.
 
@@ -20,6 +20,6 @@ In a separate local drill, 256 bids were each submitted twice. The exchange reco
 
 ## After the holidays
 
-An agency can check an actual export in its browser or check a [batch of campaigns](portfolio.md) in a release pipeline. The proposed [Aubric pilot](../preview/PLAYBOOK.md) measures review time, false alarms and changes the existing handoff missed.
+Choose **Open workspace** to record a client’s budget decision and compare a fresh campaign CSV. The [agency pilot](pilot.md) explains what goes to the server and how to measure review time, false alarms and missed changes. The separate signed creative check can also run on a [batch of campaigns](portfolio.md) in a release pipeline.
 
 The workshop uses a temporary signing key. In the campaign recording, the desktop service reads a dedicated field from 1Password to sign the restored $5,000 revision. Grok drafts a $7,299 budget and a Christmas delivery promise. The hosted reviewer has no access to those credentials. The campaign uses a fictional Aubric evaluation and a simulated publisher. No ads ran or goods shipped.

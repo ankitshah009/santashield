@@ -18,3 +18,8 @@ artifacts/
 .next/
 *.tsbuildinfo
 site/next-env.d.ts
+
+# Keep private campaign imports and downloaded comparisons out of source control.
+*.csv
+*.tsv
+budget-check-*.json

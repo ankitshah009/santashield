@@ -1,6 +1,40 @@
 # How SantaShield checks a launch
 
-The reviewer signs a specific ad. The publisher stores a version that can change. The exchange records orders that took effect. SantaShield compares these records before activation and again when reconciling spend.
+Start with the decision you need to make. A budget workspace compares campaign rows with a client’s recorded decision. The independent file checker verifies a creative against a signed manifest. A publisher simulator demonstrates how a system with control over launch and settlement could enforce that manifest.
+
+## Campaign budget workspaces
+
+The [buyer workspace](../site/app/workspace/Register.tsx) and [client review](../site/app/approve/page.tsx) use a dedicated [Next.js API](../site/app/workspace/api/route.ts). They can operate without a reviewer session, WorkOS, Grok or a desktop vault.
+
+```mermaid
+sequenceDiagram
+    participant Buyer
+    participant API as Next.js workspace API
+    participant Store as Private encrypted store
+    participant Client
+    Buyer->>API: Propose a budget from the media plan
+    API->>Store: Save the plan and a hash of the invitation
+    API-->>Buyer: One-use link for this plan
+    Buyer->>Client: Share the link privately
+    Client->>API: Inspect one campaign and submit a decision
+    API->>Store: Record decision and consume link if version still matches
+    Buyer->>API: Submit campaign CSV
+    API->>Store: Read current plans and decisions
+    API->>Store: Conditionally save comparison and source digest
+    API-->>Buyer: Report with matched rows and reasons for review
+```
+
+1. **Workspace access.** The [access layer](../site/lib/register-auth.ts) generates a 256-bit bearer code. The response presents it once. Its SHA-256 digest identifies the workspace. A host-only, Secure, HttpOnly, SameSite=Strict cookie holds the code for up to 30 days. Sign-out clears that browser’s cookie. The code still works for sign-in. Workspace creation uses shared daily limits of 12 per address and 500 overall.
+2. **One decision.** The [engine](../site/lib/register-engine.ts) binds a random link token to the request fields and deadline. The URL fragment is removed from browser history on opening. The client submits the token in the request body. A replacement invalidates the previous link. A decision consumes it. The issuing browser cannot decide while signed in to that workspace. A forwarded link or a second profile can still act, and the reviewer’s name is self-reported.
+3. **Comparison.** Both browser and server [parse the CSV](../site/lib/budget-import.ts). The preview stays on the device. Submitting sends the full file. The server independently checks its rows, hashes the original UTF-8 bytes and matches normalized account and campaign IDs. Currency, daily or lifetime period and integer cents must match a current approval. A missing approved row is an exception. Names are descriptive. [CSV and JSON exports](../site/lib/check-export.ts) reflect that point in time. Neither carries a digital signature.
+4. **Persistence.** The [store](../site/lib/register-store.ts) uses an opaque object name and an AES-256-GCM key derived for each workspace with HKDF-SHA256. The path is authenticated alongside the encrypted data. A change requires the same storage version read at the start of the operation. Conflicting updates require a refresh. The API can decrypt the record, which contains campaign versions, names, notes, decisions and comparison rows. It discards the raw CSV after processing.
+5. **Retention.** A workspace supports 100 campaign versions. It keeps up to 30 recent comparisons within a 3 MiB record, dropping older checks as needed. Deletion requires a signed-in workspace and the matching code. A conditional write replaces the record with an encrypted deletion marker. Access codes and invitation links then stop working. Downloaded reports and any provider backups have separate lifecycles.
+
+The [pilot guide](pilot.md) includes a campaign CSV, buyer decisions and a read-only Meta import path. The [Meta script](../scripts/pull_meta_budgets.py) runs on the buyer’s machine. The web service receives no platform credential. A digest identifies the submitted file without attesting to its origin or freshness.
+
+## Publisher and settlement simulator
+
+The reviewer signs a specific ad. The publisher stores a version that can change. The exchange records orders that took effect. SantaShield compares these records before activation and again when reconciling simulated spend.
 
 | Component | Desktop | Hosted review |
 | --- | --- | --- |
@@ -50,7 +84,7 @@ flowchart TB
     vault["1Password CLI"] -->|Read configured field| signer
 ```
 
-The file checker has no upload step. The publisher and budget race share a signed sample approval but run separately. Activating the simulator places no orders.
+The signed creative file checker has no upload step. The publisher and budget race share a signed sample approval but run separately. Activating the simulator places no orders.
 
 The [launcher](../preview/serve.py) binds an ephemeral API port before starting Next.js. It passes the port and a new random bridge token to that process. The [bridge](../site/lib/bridge.ts) forwards only named resources and actions, using its own headers and the original request bytes. FastAPI checks the token and rejects ambiguous JSON, including duplicate fields. No vault field reference comes from the browser.
 
@@ -58,12 +92,12 @@ The [launcher](../preview/serve.py) binds an ephemeral API port before starting 
 
 The [hosted example](https://santashield.vercel.app/) runs the [Next.js reviewer](../site/lib/hosted.ts) with a fictional campaign. The deployed bundle contains the signed example, browser assets and a recorded race. It has no route to the desktop signing service. Only use fictional text when editing the hosted campaign. Edits travel to the server.
 
-1. **Open a session.** Choosing **Review flagged ad** issues a time-limited, signed, host-bound cookie for the reviewer role. It is a guest session. The [operator page](../site/app/operator/page.tsx) separately enforces the operator role before presenting the [receipt verifier](../site/lib/receipts.ts). Receipt files and the public keys supplied for verification stay in the browser.
+1. **Open a session.** Choosing **Try the demo** issues a time-limited, signed, host-bound cookie for the reviewer role. It is a guest session. The [operator page](../site/app/operator/page.tsx) separately enforces the operator role before presenting the [receipt verifier](../site/lib/receipts.ts). Receipt files and the public keys supplied for verification stay in the browser.
 2. **Read the campaign.** The server verifies the sample approval, both file hashes and the settings. It creates the changed budget and returns an AES-256-GCM encrypted snapshot bound to the campaign and session. The [browser](../site/lib/browser-session.ts) keeps that snapshot, revision and expiry in local storage.
 3. **Save in a second tab.** Web Locks serialize edits in the same browser profile. A storage event wakes the review tab. The server authenticates the supplied snapshot, compares the revision and computes the next decision. The review link alone cannot move a session to another device.
 4. **Export a proof.** The server signs the ordered history with a per-session Ed25519 key. The witness key and snapshot key use separate derivations. Save the witness public key with your verification records before signing out.
 
-Authentication detects changes to the encrypted snapshot. A user who saved an older valid snapshot can still restore it or create another branch of history. The hosted example has no durable latest-revision registry. Keep spending and approval decisions in a system that enforces a single authoritative history. A hosted sign-in grants no vault access.
+Authentication detects changes to the encrypted snapshot. A user who saved an older valid snapshot can still restore it or create another branch of history. The publisher simulator has no durable latest-revision registry. A hosted sign-in grants no vault access. The buyer workspace uses its own cookie and [server-side history](#campaign-budget-workspaces).
 
 ### Prepare a deployment
 
@@ -78,12 +112,15 @@ Use the printed directory as the Vercel project root and configure these server-
 | Setting | Purpose |
 | --- | --- |
 | `SANTA_HOSTED=1` | Selects the hosted application at build time and runtime. |
-| `SANTA_SESSION_SECRET` | A fresh, high-entropy random secret of at least 32 characters. Rotating it invalidates existing sessions and their snapshots. |
+| `SANTA_SESSION_SECRET` | A stable, high-entropy secret of at least 32 characters. Generate it once per environment. Workspace decryption depends on this value. |
+| `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` with OIDC | Connect a private Vercel Blob store for the buyer workspace. Keep test and production stores separate. Without storage, workspace requests fail instead of saving temporary records. |
 | `SANTA_OPERATOR_HASH` | Optional lowercase SHA-256 hex digest of a separately generated, high-entropy operator access code. Omit to disable code access. |
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_REDIRECT_URI` | Optional WorkOS sign-in. Register the exact callback `https://your-host/auth/callback` and set the redirect URI to the same address. |
 | `SANTA_OPERATOR_EMAILS` | Comma-separated list of verified WorkOS addresses eligible for the operator role. Other accepted WorkOS sign-ins receive reviewer access. |
 
-The [login handlers](../site/lib/auth.ts) use a one-hour cookie with `Secure`, `HttpOnly` and `SameSite=Strict`. Signing out clears the SantaShield session in that browser. It leaves any WorkOS provider session separate. A shared operator code grants a role to anyone holding that code. Use individual identities when attribution matters. WorkOS was exercised with mocked responses. The demo has no connected WorkOS tenant.
+**Protect the encryption key across deployments.** Replacing `SANTA_SESSION_SECRET` invalidates reviewer sessions and makes existing encrypted workspace records unreadable. Keep a protected recovery copy and plan a tested migration using the old key before rotation. No automatic migration is included. The `SANTA_REGISTER_DIR` filesystem backend is for isolated loopback tests only. The store rejects it on Vercel.
+
+The simulator’s [login handlers](../site/lib/auth.ts) use a one-hour cookie with `Secure`, `HttpOnly` and `SameSite=Strict`. Signing out clears the simulator session in that browser. It leaves any WorkOS provider session separate. A shared operator code grants a role to anyone holding that code. Use individual identities when attribution matters. WorkOS was exercised with mocked responses. The demo has no connected WorkOS tenant.
 
 ## Desktop publisher state and concurrent edits
 
@@ -174,10 +211,12 @@ uv run --python 3.14 python -m scripts.budget_drill
 
 The drills write `publisher-drill.md`, `campaign-drill.md` and `budget-drill.md` under `artifacts/`. The recorded 18-process run submitted 256 distinct $39 bids twice. The ledger accepted 128 and denied 128. Reconciliation identified a $39 gap after a worker exited. Recovery left 128 receipts totaling $4,992, with $8 remaining. Process scheduling and timing vary by host.
 
-The [CI workflow](../.github/workflows/verify.yml) also builds, lints and type-checks the site. The [receipt check](../scripts/check_receipts.py) generates valid and altered Python records and verifies the decisions in Web Crypto.
+The [CI workflow](../.github/workflows/verify.yml) also builds, lints and type-checks the site. Parallel Node tests exercise approval decisions, API access, CSV parsing, report exports and encrypted storage. The [receipt check](../scripts/check_receipts.py) generates valid and altered Python records and verifies the decisions in Web Crypto.
 
 ```bash
 (cd site && npm ci && npm run build && npm run lint && npm run typecheck)
+(cd site && node --experimental-strip-types --test \
+  --test-concurrency="$(node -p 'require("node:os").availableParallelism()')" tests/*.test.mjs)
 uv run --python 3.14 --frozen python -m scripts.check_receipts
 ```
 
@@ -201,3 +240,5 @@ The [hosted check](../scripts/check_hosted.py) exercises sign-in, session isolat
 ```bash
 uv run --python 3.14 --frozen python -m scripts.check_hosted https://santashield.vercel.app
 ```
+
+The [workspace browser check](../scripts/check_workspace.py) uses separate buyer and guest profiles with fictional budgets. It accepts only a loopback server with an explicit port. Follow the final [CI step](../.github/workflows/verify.yml) to build a temporary hosted stage and run both browser checks in parallel. The temporary storage test does not exercise a real Blob account or ad platform.

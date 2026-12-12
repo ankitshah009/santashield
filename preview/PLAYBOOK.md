@@ -2,9 +2,11 @@
 
 Evergreen Toys approved $5,000. The publisher saved $50,000. The signature is valid. **Would you launch?**
 
-For a no-install walkthrough, open [santashield.vercel.app](https://santashield.vercel.app/) and choose **Review flagged ad**. Keep the publisher and review tabs in the same browser profile. **Shared budget → Replay race** steps through signed snapshots. Use the desktop version below for a fresh race, Grok drafts and 1Password signing.
+For a no-install walkthrough, open [santashield.vercel.app](https://santashield.vercel.app/) and choose **Try the demo**. Keep the publisher and review tabs in the same browser profile. **Shared budget → Replay race** steps through signed snapshots. Use the desktop version below for a fresh race, Grok drafts and 1Password signing.
 
-Use uv, Python 3.14, Node.js 22.14 or newer and npm. From the project root choose one mode, then open [SantaShield](http://127.0.0.1:8130) in Chrome. Select **Review flagged ad** for the holiday launch scenario or **Check my files** for an export. First launch may download dependencies and build the site. Every mode uses a fictional campaign, publisher and exchange. No ads run or money changes hands.
+Use uv, Python 3.14, Node.js 22.14 or newer and npm. From the project root choose one mode, then open [SantaShield](http://127.0.0.1:8130) in Chrome. Select **Try the demo** for the holiday launch scenario or **Check my files** for a signed creative export. First launch may download dependencies and build the site. Each simulator mode uses a fictional campaign, publisher and exchange. No ads run or money changes hands.
+
+**Open workspace** goes to the [hosted budget workflow](../docs/pilot.md), even from the desktop home page. A workspace comparison uploads the CSV. The signed creative file check runs on your device.
 
 | Command | Grok | Activation and finance |
 | --- | --- | --- |

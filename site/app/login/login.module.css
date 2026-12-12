@@ -99,7 +99,7 @@
 }
 .intro h1 {
   display: block;
-  font-size: clamp(43px, 4.95vw, 74px);
+  font-size: clamp(43px, 4.28vw, 62px);
   font-weight: 745;
   letter-spacing: -0.069em;
   line-height: 1.045;
@@ -129,6 +129,22 @@
   gap: 13px;
   flex-wrap: wrap;
   margin-top: 30px;
+}
+.fileLink {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  gap: 7px;
+  font-size: 13px;
+  margin-top: 4px;
+  color: var(--muted);
+  text-align: left;
+}
+.fileLink:hover {
+  color: var(--blue);
+}
+.fileLink svg {
+  height: 16px;
+  width: 16px;
 }
 .try,
 .secondary {
@@ -302,6 +318,29 @@
   border-top: 1px solid var(--line);
   padding: clamp(25px, 4vh, 50px) 0 40px;
 }
+.pilot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+  padding: 32px 0 54px;
+  border-top: 1px solid var(--line);
+}
+.pilot h2 {
+  font-size: clamp(23px, 2.15vw, 32px);
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+}
+.pilot p {
+  max-width: 67ch;
+  margin-top: 10px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.pilot > div {
+  flex: 1 1 400px;
+}
 .workflow > div {
   display: flex;
   align-items: baseline;
@@ -446,7 +485,7 @@
     gap: 6px;
   }
   .intro h1 {
-    font-size: 4.9vw;
+    font-size: 4.32vw;
   }
   .intro > p {
     font-size: 16px;

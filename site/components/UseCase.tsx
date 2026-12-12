@@ -34,15 +34,15 @@ export default function UseCase({
               <span /> For paid media teams
             </div>
             <h1>
-              Stop ad overspend <em>before launch.</em>
+              Catch budget errors <em>before launch.</em>
             </h1>
             <p>
-              Your client approved a <strong>$5,000</strong> holiday campaign. The ad platform saved{' '}
-              <strong>$50,000</strong>.
+              Your client approved <strong>$5,000</strong>. Someone entered <strong>$50,000</strong>{' '}
+              in Ads Manager.
             </p>
             <p>
-              SantaShield checks the saved ad against the signed approval and pauses the launch if
-              the budget, copy or destination changes.
+              Get client approval with a link. Compare the budget in your ad export with what they
+              approved, then send the report to your team.
             </p>
             <LoginControls desktop={desktop} />
             {failed && (
@@ -50,7 +50,6 @@ export default function UseCase({
                 WorkOS could not complete sign-in. Start again or open the sample campaign.
               </p>
             )}
-            <small>Fictional campaign · No real ad spend</small>
           </div>
           <figure className={styles.photo} aria-label="Evergreen Toys campaign launch decision">
             <div className={styles.client}>
@@ -59,25 +58,25 @@ export default function UseCase({
               </span>
               <div>
                 <strong>Evergreen Toys</strong>
-                <small>Holiday collection · Meta Ads US</small>
+                <small>Example · Meta Ads US</small>
               </div>
             </div>
             <figcaption className={styles.verdict}>
               <div className={styles.paused}>
                 <CirclePause />
-                Launch paused <span>8 of 9 fields match</span>
+                Needs review <span>Lifetime budget</span>
               </div>
               <div className={styles.figures}>
                 <div>
                   <span>
                     <ShieldCheck />
-                    Signed budget
+                    Client approved
                   </span>
                   $5,000
                 </div>
                 <ArrowRight aria-hidden />
                 <div>
-                  <span>Publisher budget</span>$50,00<em>0</em>
+                  <span>Campaign export</span>$50,00<em>0</em>
                 </div>
               </div>
               <div className={styles.meter}>
@@ -94,33 +93,49 @@ export default function UseCase({
           <div>
             <span>01</span>
             <div>
-              <h2>Capture approval</h2>
+              <h2>Request approval</h2>
               <p>
-                Pair the ad that passed Aubric review with the buyer’s signed budget and launch
-                settings.
+                Enter the campaign IDs and planned budget. Send the client a one-use approval link.
               </p>
             </div>
           </div>
           <div>
             <span>02</span>
             <div>
-              <h2>Catch last-minute edits</h2>
+              <h2>Check the export</h2>
               <p>
-                Compare all nine fields, including the image and landing page. Even a one-cent
-                change pauses launch.
+                Upload a campaign CSV. See missing approvals, changed amounts and daily budgets
+                entered as lifetime totals.
               </p>
             </div>
           </div>
           <div>
             <span>03</span>
             <div>
-              <h2>Sign the final revision</h2>
+              <h2>Resolve differences</h2>
               <p>
-                Restore the approved version. On desktop, sign that revision with a key from
-                1Password and export the receipt.
+                Fix the settings in your ad platform and check again. Download the record for
+                finance. SantaShield never changes live ads.
               </p>
             </div>
           </div>
+        </section>
+        <section className={styles.pilot} aria-label="Agency pilot">
+          <div>
+            <h2>Try it with one client for two weeks.</h2>
+            <p>
+              Bring a media plan and a campaign export. Compare the findings with your usual launch
+              review, including any creative issues flagged by Aubric.
+            </p>
+          </div>
+          <a
+            className={styles.secondary}
+            href="https://aubric.ai/contact?utm_source=santashield&amp;utm_medium=referral&amp;utm_campaign=agency_pilot"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Talk to Aubric <ArrowUpRight aria-hidden />
+          </a>
         </section>
       </div>
     </main>

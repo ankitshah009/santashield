@@ -4,7 +4,7 @@ The evaluation says **Ship**. Someone then adds “Guaranteed delivery by Christ
 
 ## Try both sides of the handoff
 
-**Buyer.** Launch `./preview/run offline`, open [SantaShield](http://127.0.0.1:8130) and choose **Review flagged ad**. The signed ad has a $5,000 budget. Its publisher copy has $50,000. Restore the approved version, activate it in the simulator, then add a new delivery promise and save. The launch pauses again.
+**Buyer.** Launch `./preview/run offline`, open [SantaShield](http://127.0.0.1:8130) and choose **Try the demo**. The signed ad has a $5,000 budget. Its publisher copy has $50,000. Restore the approved version, activate it in the simulator, then add a new delivery promise and save. The launch pauses again.
 
 Choose **Check my files → Download sample ZIP**. Unzip the four files, select **Use sample key**, load the matching files and click **Verify on device**. Change `budget_cents` in `launch.json` from `500000` to `5000000`, reselect that file and verify again. The browser shows a $5,000 → $50,000 mismatch. Files stay on the device.
 
