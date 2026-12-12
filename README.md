@@ -8,11 +8,21 @@ SantaShield keeps Lisbon’s $2,000 unavailable until the buyer checks the platf
 
 **[Try the three-account example ↗](https://santashield.vercel.app/scenario)** · [Open a workspace](https://santashield.vercel.app/workspace) · [Verify a signed audit](https://santashield.vercel.app/verify) · [Architecture](#architecture) · [Pilot guide](docs/pilot.md)
 
-The same risk follows an agent into your personal accounts. [What if the price is right but the recipient changed?](#why-personal-agents-need-to-verify-actions)
+**[Try it with Grok Bot ↗](https://santashield.vercel.app/grok)** · [Check a personal order](https://santashield.vercel.app/login#personal-agent) · [Why the recipient matters](#why-personal-agents-need-to-verify-actions)
 
 [![The shared limit shows how much is available for campaign releases and which handoffs still need a decision.](docs/releases.jpg)](https://santashield.vercel.app/scenario)
 
 *Fictional campaign data. Buyers launch ads and check delivery in the ad platform.*
+
+## Give Grok Bot a way to check its work
+
+Santa approved 100 toys for $500. The invoice still says $500. One digit in the payee account changed. Can the Bot spot it before anyone pays?
+
+1. Open the [Grok Bot walkthrough](https://santashield.vercel.app/grok) and choose **Run the check**. The browser calls the live SantaShield tool. Check the returned accounts, then choose **Check the original**.
+2. In Grok Bot desktop, add `https://santashield.vercel.app/mcp` as a **Remote HTTPS** connector named **SantaShield**. Leave authentication empty.
+3. Select **Open in Grok Bot** on the walkthrough, review the draft and send it. Look for two tool calls in Grok Bot’s logs. The changed invoice should return `BLOCKED` and the approved version should return `MATCH`.
+
+Switch to **Ad budget** to repeat the check with a campaign that went from $5,000 to $50,000. The [two tools](site/lib/grok-tools.ts) use fictional examples and share the comparison code with the website. They cannot place orders, launch ads or access private records. The [connection guide](docs/grok-bot.md) covers the prompts, the tool responses and the separate desktop signing step with 1Password.
 
 ## Why personal agents need to verify actions
 
@@ -31,7 +41,7 @@ When you shop yourself, you get one last look at the address before you click **
 
 The same check matters when no money moves. An agent asked to share one tax form with your accountant should check the actual file, recipient and access level before it sends anything.
 
-**Try the failure in SantaShield.** In the [workshop](docs/pitch.md#if-the-judges-want-a-turn), change one digit of the supplier’s account while keeping the $500 order and the message intact. The [policy](santashield/policy.py) blocks signing even if the analyst says it is safe. In the [Aubric campaign demo](docs/aubric.md), a genuine approval can still verify while the saved ad has a different budget.
+**[Try the checkout in your browser](https://santashield.vercel.app/login#personal-agent).** Choose a different payee, a monthly charge or an extra zero. Check the order, then restore the approved terms. In the [workshop](docs/pitch.md#if-the-judges-want-a-turn), the [policy](santashield/policy.py) blocks signing even if the analyst says the changed order is safe. In the [Aubric campaign demo](docs/aubric.md), a genuine approval can still verify while the saved ad has a different budget.
 
 These are simulations. SantaShield does not place personal orders or send documents. [See how an agent can check authorization, handle a timeout and verify the result](docs/architecture.md#verification-for-personal-agents).
 

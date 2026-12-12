@@ -7,6 +7,30 @@ import Files from '../../components/Files'
 import type { Role } from '../../lib/auth'
 import styles from '../login/login.module.css'
 
+// Keep the current tab's review reference separate from the encrypted checkpoint.
+// All access and role checks still run on the server on every review request.
+const activeReview = 'santashield:active-review'
+
+export function rememberReview(id?: string) {
+  try {
+    if (id) sessionStorage.setItem(activeReview, id)
+    else sessionStorage.removeItem(activeReview)
+  } catch {
+    // The demo also works with tab storage disabled.
+  }
+}
+
+export function rememberedReview() {
+  try {
+    const id = sessionStorage.getItem(activeReview)
+    if (id && /^[a-f0-9]{32}$/.test(id) && localStorage.getItem('santashield:review:' + id))
+      return id
+  } catch {
+    // Without a saved reference, open a new example in this session.
+  }
+  return null
+}
+
 async function submit(route: 'session' | 'logout', body: object) {
   const response = await fetch('/auth/' + route, {
     method: 'POST',
@@ -40,6 +64,7 @@ export default function Logout({ role }: { role: Role }) {
     } catch {
       // Browser storage can be disabled. The server has already cleared the session cookie.
     }
+    rememberReview()
     window.location.replace('/login')
   }
   return (
@@ -68,7 +93,8 @@ function useSignIn() {
     try {
       const status = await submit('session', role === 'operator' ? { role, code } : { role })
       if (status === 200) {
-        window.location.replace(role === 'operator' ? '/operator' : '/')
+        rememberReview()
+        window.location.replace(role === 'operator' ? '/operator' : '/review')
         return
       }
       setError(
@@ -200,8 +226,14 @@ const sample = {
   sealing: false,
 } as const
 
-export function CampaignDemo({ desktop }: { desktop: boolean }) {
+export function CampaignDemo({ desktop, role }: { desktop: boolean; role?: Role }) {
   const { pending, error, enter } = useSignIn()
+  if (!desktop && role)
+    return (
+      <a href="/review" id="try-campaign" className={styles.adDemo}>
+        Open demo <ArrowRight aria-hidden />
+      </a>
+    )
   return (
     <>
       <button

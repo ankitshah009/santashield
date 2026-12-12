@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BadgeCheck,
@@ -34,7 +35,7 @@ import {
   X,
 } from 'lucide-react'
 import Budget from './Budget'
-import Logout from '../app/auth/Logout'
+import Logout, { rememberedReview, rememberReview } from '../app/auth/Logout'
 import type { Role } from '../lib/auth'
 import Editor from './Editor'
 import Evidence from './Evidence'
@@ -390,6 +391,22 @@ function Decision({
   )
 }
 
+const reviewHash = /^#(?:judge|review)=[a-f0-9]{32}$/
+
+// Old publisher and reviewer links used the home page. Fragments are visible
+// only in the browser. Only the signed-in hosted home mounts this redirect.
+export function LegacyReviewRedirect() {
+  useEffect(() => {
+    function follow() {
+      if (reviewHash.test(location.hash)) location.replace('/review' + location.hash)
+    }
+    follow()
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
+  return null
+}
+
 export default function Desk({ role }: { role?: Role }) {
   const [config, setConfig] = useState<Config | null>(null)
   const [state, setState] = useState<Campaign | null>(null)
@@ -403,15 +420,19 @@ export default function Desk({ role }: { role?: Role }) {
   const [connection, setConnection] = useState<'loading' | 'live' | 'retry' | 'expired'>('loading')
   const session = state?.session_id
   const revision = state?.revision
+  const reviewPath = role ? '/review' : '/'
 
   useEffect(() => {
     const params = new URLSearchParams(location.hash.slice(1))
     const publisher = params.has('judge')
-    const id = params.get(publisher ? 'judge' : 'review')
+    const id =
+      role && !location.hash ? rememberedReview() : params.get(publisher ? 'judge' : 'review')
     const controller = new AbortController()
     const { signal } = controller
     async function init() {
       try {
+        if (role && location.hash && location.hash !== '#launch' && !reviewHash.test(location.hash))
+          throw new RequestError('This review link is invalid. Start a new review.', 404)
         const [settings, first] = await Promise.all([
           fetch('/config', { cache: 'no-store', redirect: 'error', signal }).then(async (r) => {
             if (r.status === 401) throw new RequestError('Sign in to continue.', 401)
@@ -427,10 +448,11 @@ export default function Desk({ role }: { role?: Role }) {
         setState(first)
         setJudge(publisher)
         setConnection('live')
+        if (role) rememberReview(first.session_id)
         history.replaceState(
           null,
           '',
-          publisher ? '/#judge=' + first.session_id : '/#review=' + first.session_id,
+          reviewPath + (publisher ? '#judge=' : '#review=') + first.session_id,
         )
       } catch (err) {
         if (!signal.aborted) {
@@ -442,7 +464,7 @@ export default function Desk({ role }: { role?: Role }) {
     }
     void init()
     return () => controller.abort()
-  }, [])
+  }, [role, reviewPath])
 
   useEffect(() => {
     if (!session || !revision || !state) return
@@ -516,7 +538,12 @@ export default function Desk({ role }: { role?: Role }) {
     void act(state.status === 'paused' ? 'restore' : 'activate', state.revision)
   }
 
-  const publisherURL = '/#judge=' + session
+  function restart() {
+    history.replaceState(null, '', reviewPath + '#launch')
+    location.reload()
+  }
+
+  const publisherURL = reviewPath + '#judge=' + session
   const connected = config?.vault_status === 'configured'
   const ready = config && state
   return (
@@ -526,7 +553,12 @@ export default function Desk({ role }: { role?: Role }) {
           <Brand />
           <nav aria-label="Workspace">
             {judge ? (
-              <a className="current" target="_blank" rel="noopener" href={'/#review=' + session}>
+              <a
+                className="current"
+                target="_blank"
+                rel="noopener"
+                href={reviewPath + '#review=' + session}
+              >
                 <ScanLine />
                 Review tab
                 <ArrowUpRight />
@@ -582,6 +614,16 @@ export default function Desk({ role }: { role?: Role }) {
         </div>
       </header>
       <main className="wrap">
+        {role && (
+          <nav className="review-links" aria-label="SantaShield demos">
+            <a className="link" id="review-home" href="/login">
+              <ArrowLeft aria-hidden /> Home
+            </a>
+            <a className="link" id="review-scenario" href="/scenario">
+              Test the $5,000 limit <ArrowRight aria-hidden />
+            </a>
+          </nav>
+        )}
         {!ready || connection === 'expired' ? (
           <div className="waiting">
             {connection === 'expired' ? (
@@ -768,8 +810,4 @@ function newer(current: Campaign | null, next: Campaign) {
   return current?.session_id === next.session_id && current.revision < next.revision
     ? next
     : current
-}
-function restart() {
-  history.replaceState(null, '', '/#launch')
-  location.reload()
 }

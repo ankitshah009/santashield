@@ -390,6 +390,30 @@ dialog[open] {
   justify-content: space-between;
   margin: 32px 0 24px;
 }
+.review-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 6px;
+}
+.review-links a {
+  min-height: 42px;
+  font-size: 13px;
+  gap: 6px;
+}
+.review-links a:first-child {
+  color: var(--muted);
+}
+.review-links + .heading {
+  margin-top: 8px;
+}
+a#try-campaign {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .crumbs {
   font-size: 14px;
   color: #53627a;
@@ -1329,7 +1353,7 @@ footer a > .lucide {
   .amounts {
     gap: 2px;
   }
-  .utility .lucide {
+  .utility > :not(#logout) .lucide {
     display: none;
   }
   .top nav > * {

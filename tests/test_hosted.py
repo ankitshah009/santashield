@@ -7,7 +7,14 @@ import pytest
 
 from preview.engine import DEMO_PIN, Engine
 from preview.proof import Witness
-from scripts.check_hosted import check_proof, permitted, review_keys, target
+from scripts.check_hosted import (
+    CheckFailure,
+    check_mcp,
+    check_proof,
+    permitted,
+    review_keys,
+    target,
+)
 
 URL = "https://santashield.vercel.app"
 
@@ -42,10 +49,96 @@ def test_network_is_limited_to_sample_resources():
     assert permitted(URL, "GET", URL + "/example.zip")
     assert permitted(URL, "GET", URL + "/_next/static/chunks/sample.js?dpl=sample")
     assert permitted(URL, "POST", URL + "/api/act")
+    assert permitted(URL, "POST", URL + "/mcp")
+    assert not permitted(URL, "GET", URL + "/mcp")
+    assert not permitted(URL, "POST", URL + "/mcp?token=hidden")
+    assert not permitted(URL, "POST", "https://example.org/mcp")
     for route in ("/api/seal", "/api/connect", "/api/suggest", "/api/act?data=sample"):
         assert not permitted(URL, "POST", URL + route)
     assert not permitted(URL, "POST", URL + ".example.org/api/act")
     assert not permitted(URL, "GET", "https://example.org/login")
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/review", "/scenario", "/verify", "/grok"])
+def test_page_and_next_navigation(path):
+    assert permitted(URL, "GET", URL + path)
+    assert permitted(URL, "GET", URL + path + "?_rsc")
+    assert permitted(URL, "GET", URL + path + "?_rsc=3qY29-A_z")
+    assert not permitted(URL, "POST", URL + path)
+    assert not permitted(URL, "POST", URL + path + "?_rsc=current")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/login?_rsc=",
+        "/scenario?_rsc=one&_rsc=two",
+        "/verify?_rsc=one&token=hidden",
+        "/review?redirect=/login",
+        "/review?_rsc=../login",
+        "/review#judge=bad",
+        "/example.zip?_rsc=abc",
+        "/config?_rsc=abc",
+        "/workspace/api?_rsc=abc",
+        "/api/start?_rsc=abc",
+        "/operator?_rsc=abc",
+        "/mcp?_rsc=abc",
+        "/grok?text=hello",
+    ],
+)
+def test_navigation_cache_key_does_not_widen_api_or_query_access(path):
+    assert not permitted(URL, "GET", URL + path)
+
+
+def mcp_exchange(case="payee"):
+    def rpc(method, number, result, params=None):
+        base = {"jsonrpc": "2.0", "id": number}
+        return base | {"method": method, "params": params or {}}, 200, base | {"result": result}
+
+    tool = {"name": "check_gift_order"}
+    output = {
+        "scenario": case,
+        "decision": "BLOCKED" if case == "payee" else "MATCH",
+        "synthetic": True,
+        "executed": False,
+    }
+    return [
+        rpc("initialize", 1, {"capabilities": {"tools": {}}}),
+        ({"jsonrpc": "2.0", "method": "notifications/initialized"}, 202, None),
+        rpc("tools/list", 2, {"tools": [tool]}),
+        rpc(
+            "tools/call", 3, {"structuredContent": output}, tool | {"arguments": {"scenario": case}}
+        ),
+    ]
+
+
+@pytest.mark.parametrize("case", ["payee", "original"])
+def test_mcp_correlates_responses_even_when_observed_out_of_order(case):
+    check_mcp(mcp_exchange(case)[::-1], case)
+
+
+def test_mcp_requires_four_distinct_exchanges():
+    calls = mcp_exchange()
+    for invalid in (calls[:-1], calls + calls[:1], calls[:2] + calls[:2]):
+        with pytest.raises(CheckFailure):
+            check_mcp(invalid, "payee")
+
+
+@pytest.mark.parametrize("issue", ["id", "notification", "error", "executed", "scenario"])
+def test_mcp_rejects_wrong_ids_errors_or_unexpected_execution(issue):
+    calls = mcp_exchange()
+    if issue == "id":
+        calls[2][2]["id"] = 1
+    elif issue == "notification":
+        calls[1][0]["id"] = None
+    elif issue == "error":
+        calls[3][2]["error"] = {"code": -32600}
+    elif issue == "executed":
+        calls[3][2]["result"]["structuredContent"]["executed"] = True
+    else:
+        calls[3][0]["params"]["arguments"]["scenario"] = "original"
+    with pytest.raises(CheckFailure):
+        check_mcp(calls, "payee")
 
 
 def test_requires_hosted_review_and_distinct_keys():

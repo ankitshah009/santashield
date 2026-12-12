@@ -1,28 +1,53 @@
 import { ArrowUpRight, CirclePause, ShieldCheck, TreePine, ArrowRight } from 'lucide-react'
+import Link from 'next/link'
+import type { Role } from '../lib/auth'
 import { Brand } from './Desk'
+import PersonalAgent from './PersonalAgent'
 import { AccessControls, CampaignDemo, LoginControls } from '../app/auth/Logout'
 import styles from '../app/login/login.module.css'
 
-type Options = { desktop?: boolean; workos?: boolean; operator?: boolean; failed?: boolean }
+type Options = {
+  desktop?: boolean
+  workos?: boolean
+  operator?: boolean
+  failed?: boolean
+  role?: Role
+}
 
 export default function UseCase({
   desktop = false,
   workos = false,
   operator = false,
   failed = false,
+  role,
 }: Options) {
   return (
     <main className={styles.surface}>
       <div className={styles.inside}>
         <header className={styles.header}>
           <Brand />
-          <nav aria-label="About SantaShield">
-            <a href="#how-it-works">How it works</a>
+          {!desktop && (
+            <nav className={styles.sections} aria-label="Product">
+              <Link id="open-grok" href="/grok" prefetch={false}>
+                Grok Bot
+              </Link>
+              <a href="#personal-agent">Personal agents</a>
+              <Link href="/verify" prefetch={false}>
+                Verify an audit
+              </Link>
+            </nav>
+          )}
+          <nav aria-label="About SantaShield" className={styles.access}>
+            {desktop && <a href="#how-it-works">How it works</a>}
             <a href="https://aubric.ai" target="_blank" rel="noreferrer">
               Aubric.ai <ArrowUpRight aria-hidden />
             </a>
             {desktop ? (
               <span className={styles.desktop}>Desktop</span>
+            ) : role === 'operator' ? (
+              <Link href="/operator" className={styles.workos} prefetch={false}>
+                Inspector <ArrowUpRight />
+              </Link>
             ) : (
               <AccessControls operator={operator} workos={workos} />
             )}
@@ -33,9 +58,15 @@ export default function UseCase({
             <div className={styles.kicker}>
               <span /> For paid media teams
             </div>
-            <h1>
-              Catch budget errors <em>before launch.</em>
-            </h1>
+            {desktop ? (
+              <h1>
+                Catch budget errors <em>before launch.</em>
+              </h1>
+            ) : (
+              <h1>
+                Catch a $45,000 <em>budget mistake.</em>
+              </h1>
+            )}
             {desktop ? (
               <>
                 <p>
@@ -50,12 +81,12 @@ export default function UseCase({
             ) : (
               <>
                 <p>
-                  Catch an extra zero in Ads Manager. Then check whether campaigns across accounts
-                  fit your client’s budget.
+                  The client approved $5,000. Ads Manager says $50,000. SantaShield checks the saved
+                  campaign against the approval before launch.
                 </p>
                 <p>
-                  Three teams each have approval for <strong>$2,000</strong>. With one{' '}
-                  <strong>$5,000</strong> limit, which campaigns can launch?
+                  Even correct campaigns can add up to too much. Try{' '}
+                  <strong>three ad accounts</strong> sharing one <strong>$5,000 limit</strong>.
                 </p>
               </>
             )}
@@ -99,7 +130,7 @@ export default function UseCase({
               </div>
               <div className={styles.impact}>
                 <b>$45,000 over budget</b>
-                {desktop ? <span>10× approved</span> : <CampaignDemo desktop={false} />}
+                {desktop ? <span>10× approved</span> : <CampaignDemo desktop={false} role={role} />}
               </div>
             </figcaption>
           </figure>
@@ -135,6 +166,7 @@ export default function UseCase({
             </div>
           </div>
         </section>
+        {!desktop && <PersonalAgent />}
         <section className={styles.pilot} aria-label="Agency pilot">
           <div>
             <h2>Try it with one client for two weeks.</h2>

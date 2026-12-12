@@ -154,13 +154,31 @@ The signed creative file checker has no upload step. The publisher and budget ra
 
 The [launcher](../preview/serve.py) binds an ephemeral API port before starting Next.js. It passes the port and a new random bridge token to that process. The [bridge](../site/lib/bridge.ts) forwards only named resources and actions, using its own headers and the original request bytes. FastAPI checks the token and rejects ambiguous JSON, including duplicate fields. No vault field reference comes from the browser.
 
+## Grok Bot connector
+
+The [browser walkthrough](https://santashield.vercel.app/grok) and a [connected Grok Bot](grok-bot.md) call the same public [Streamable HTTP endpoint](../site/app/mcp/route.ts). Each client can discover two read-only tools. Only a named scenario can select the data. An agent cannot supply an approval, a URL, a workspace code or an instruction to spend.
+
+```mermaid
+flowchart LR
+    bot["Grok Bot"] -->|Remote HTTPS| mcp["POST /mcp"]
+    web["Browser walkthrough"] -->|Same origin| mcp
+    mcp -->|check_gift_order| order["Compare six checkout fields"]
+    mcp -->|check_campaign_budget| ad["Parse sample CSV and reconcile in memory"]
+    order --> result["BLOCKED or MATCH · Field differences"]
+    ad --> result
+```
+
+The [transport](../site/lib/mcp.ts) limits each request to 16 KiB and rejects foreign browser origins. Only the hosted `/mcp` endpoint accepts POSTs from remote clients that omit browser origin and site headers. The [tools](../site/lib/grok-tools.ts) use fixed fictional inputs, return the decision in text and structured form and always report `executed: false`. No session, provider key, persistent register or signing service participates. A real checkout would still need an independently trusted approval and enforcement at the payment provider.
+
 ## Hosted review on Vercel
+
+On the hosted site, [`/`](../site/app/page.tsx) and [`/login`](../site/app/login/page.tsx) show the landing page even when a reviewer is signed in. The [personal agent example](../site/components/PersonalAgent.tsx) flags a changed payment account on a fictional $500 order for 100 toys. The [comparison](../site/lib/personal.ts) runs entirely in the browser with no API calls or payments.
 
 The [hosted example](https://santashield.vercel.app/) runs the [Next.js reviewer](../site/lib/hosted.ts) with a fictional campaign. The deployed bundle contains the signed example, browser assets and a recorded race. It has no route to the desktop signing service. Only use fictional text when editing the hosted campaign. Edits travel to the server.
 
-1. **Open a session.** Choosing **Try the demo** issues a time-limited, signed, host-bound cookie for the reviewer role. It is a guest session. The [operator page](../site/app/operator/page.tsx) separately enforces the operator role before presenting the [receipt verifier](../site/lib/receipts.ts). Receipt files and the public keys supplied for verification stay in the browser.
+1. **Open a session.** Starting the campaign demo issues a time-limited, signed, host-bound cookie for a guest reviewer and opens [`/review`](../site/app/review/page.tsx). Visiting this route without a session returns the visitor to `/login`. The [`/operator` page](../site/app/operator/page.tsx) separately enforces the operator role before presenting the [receipt verifier](../site/lib/receipts.ts). Receipt files and the public keys supplied for verification stay in the browser.
 2. **Read the campaign.** The server verifies the sample approval, both file hashes and the settings. It creates the changed budget and returns an AES-256-GCM encrypted snapshot bound to the campaign and session. The [browser](../site/lib/browser-session.ts) keeps that snapshot, revision and expiry in local storage.
-3. **Save in a second tab.** Web Locks serialize edits in the same browser profile. A storage event wakes the review tab. The server authenticates the supplied snapshot, compares the revision and computes the next decision. The review link alone cannot move a session to another device.
+3. **Save in a second tab.** The review and publisher tabs use `/review#review=…` and `/review#judge=…`. Web Locks serialize edits in the same browser profile. A storage event wakes the review tab. The server authenticates the supplied snapshot, compares the revision and computes the next decision. The review link alone cannot move a session to another device.
 4. **Export a proof.** The server signs the ordered history with a per-session Ed25519 key. The witness key and snapshot key use separate derivations. Save the witness public key with your verification records before signing out.
 
 Authentication detects changes to the encrypted snapshot. A user who saved an older valid snapshot can still restore it or create another branch of history. The publisher simulator has no durable latest-revision registry. A hosted sign-in grants no vault access. The buyer workspace uses its own cookie and [server-side history](#campaign-budget-workspaces).

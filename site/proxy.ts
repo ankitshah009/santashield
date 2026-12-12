@@ -7,10 +7,13 @@ export function proxy(request: NextRequest) {
   const loopback = /^(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(host)
   const site = request.headers.get('sec-fetch-site')
   const expected = (loopback ? 'http://' : 'https://') + host
+  // A remote MCP client does not send browser origin headers. Only the public,
+  // stateless example tools accept this. Session and workspace APIs never do.
+  const remoteTool = hosted && request.nextUrl.pathname === '/mcp' && origin === null && !site
   if (
     (!loopback && (!hosted || !/^[a-z0-9.-]+$/i.test(host))) ||
     (origin && origin !== expected) ||
-    (request.method === 'POST' && (!origin || (site && site !== 'same-origin')))
+    (request.method === 'POST' && !remoteTool && (!origin || (site && site !== 'same-origin')))
   ) {
     return new NextResponse(null, { status: 403 })
   }

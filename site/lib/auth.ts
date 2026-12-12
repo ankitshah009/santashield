@@ -119,7 +119,7 @@ export async function authBody(request: Request): Promise<Record<string, unknown
   }
 }
 
-export function startSession(host: string, body: Record<string, unknown>) {
+export async function startSession(host: string, body: Record<string, unknown>) {
   const secret = sessionKey()
   if (!secret) return authResponse(503)
   const { role, code } = body
@@ -137,6 +137,10 @@ export function startSession(host: string, body: Record<string, unknown>) {
     if (!timingSafeEqual(submitted, Buffer.from(digest, 'hex'))) return authResponse(401)
   } else if (role !== 'reviewer' || Object.keys(body).length !== 1) {
     return authResponse(400)
+  } else if (await session()) {
+    // Another tab may have signed in since the public page was rendered.
+    // Never replace that session or downgrade an operator to a reviewer.
+    return authResponse(200)
   }
   return issue(authResponse(200), host, secret, role)
 }
@@ -244,7 +248,7 @@ export async function workosCallback(request: Request) {
       return fail()
     const operator =
       user.email_verified === true && config.allowed.includes(user.email.trim().toLowerCase())
-    const destination = operator ? '/operator' : '/'
+    const destination = operator ? '/operator' : '/review'
     // Finish the cross-site navigation before the browser sends a Strict cookie.
     const response = new NextResponse(
       '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=' +

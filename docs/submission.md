@@ -10,6 +10,8 @@ On desktop, Grok can draft a change. A person chooses whether to save it. Only a
 
 ## The part to try live
 
+Open [the Grok Bot walkthrough](https://santashield.vercel.app/grok). Santa still sees $500 for 100 toys. Click **Run the check** to reveal the one-digit change from `NP-1225` to `NP-1226`. Click **Check the original**. The browser calls the live, read-only SantaShield tools with fictional data. For the same check in Grok Bot, [connect SantaShield](grok-bot.md), choose **Open in Grok Bot** and send the draft. Switch to **Ad budget** for the $45,000 discrepancy.
+
 Open [SantaShield](https://santashield.vercel.app/) and choose **Try the demo** to compare the approved campaign with the publisher’s version. Choose **Check my files** to verify a signed creative export on your device.
 
 Choose **Shared budget → Start race** on desktop or **Replay race** for the signed recording on the hosted site. Four buying processes each request $2,000 against one signed $5,000 approval. Two get through. One worker exits after delivery, before the controller gets its receipt. The controller keeps the amount reserved. **Retry safely** retrieves the original receipt. **Revoke approval** blocks even $1 of the $1,000 left over.
@@ -20,7 +22,7 @@ In a separate local drill, 256 bids were each submitted twice. The exchange reco
 
 ## After the holidays
 
-Personal agents face the same decision. You ask an agent to buy one $48 gift. At checkout, the price still says $48 but the order now repeats monthly. A secure sign-in and a spending cap can both succeed while the agent commits you to a subscription. [The agent needs to verify the final terms and the result](architecture.md#verification-for-personal-agents). If the store never sends a confirmation, it must check the first order before trying again.
+[Personal agents face the same decision](https://santashield.vercel.app/login#personal-agent). You ask an agent to buy one $48 gift. At checkout, the price still says $48 but the order now repeats monthly. A secure sign-in and a spending cap can both succeed while the agent commits you to a subscription. [The agent needs to verify the final terms and the result](architecture.md#verification-for-personal-agents). If the store never sends a confirmation, it must check the first order before trying again.
 
 Choose **Open workspace** to record a client’s budget decision and compare a fresh campaign CSV. The [agency pilot](pilot.md) explains what goes to the server and how to measure review time, false alarms and missed changes. The separate signed creative check can also run on a [batch of campaigns](portfolio.md) in a release pipeline.
 

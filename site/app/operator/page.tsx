@@ -16,7 +16,7 @@ export default async function OperatorPage() {
     <>
       <header className="mast">
         <div className="inspect-bar">
-          <Link href="/" prefetch={false}>
+          <Link href="/review" prefetch={false}>
             <ArrowLeft />
             Launch review
           </Link>

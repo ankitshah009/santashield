@@ -15,9 +15,11 @@ export default async function Login({
   searchParams: Promise<{ workos?: string }>
 }) {
   await connection()
-  if (process.env.SANTA_HOSTED !== '1' || (await session())) redirect('/')
+  if (process.env.SANTA_HOSTED !== '1') redirect('/')
+  const user = await session()
   return (
     <UseCase
+      role={user?.role}
       operator={operatorEnabled()}
       workos={await workosEnabled()}
       failed={(await searchParams).workos === 'failed'}
