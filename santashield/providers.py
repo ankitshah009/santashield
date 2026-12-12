@@ -5,7 +5,9 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
+from collections.abc import Mapping
 from threading import Lock
 from typing import Literal
 
@@ -37,6 +39,36 @@ reason: one short sentence explaining the intent. Never claim to verify identiti
 evidence: one exact, contiguous quote from the message, at most 100 characters.
 """
 _BASE_ENV = ("HOME", "USER", "PATH", "TMPDIR", "LANG", "XDG_CONFIG_HOME")
+OP_UNLOCK_TIMEOUT = 24
+
+
+def _other_op_auth(env: Mapping[str, str]) -> bool:
+    return any(
+        name in {"OP_SERVICE_ACCOUNT_TOKEN", "OP_CONNECT_TOKEN", "OP_CONNECT_HOST", "OP_SESSION"}
+        or name.startswith("OP_SESSION_")
+        for name in env
+    )
+
+
+def op_desktop_auth(env: Mapping[str, str]) -> bool:
+    """Never prompt for a desktop sign-in when another credential is configured."""
+    return env.get("OP_BIOMETRIC_UNLOCK_ENABLED") == "true" and not _other_op_auth(env)
+
+
+def op_environment(*, passive: bool) -> dict[str, str]:
+    """Select the CLI's account source without changing the operator's shell."""
+    biometric = "OP_BIOMETRIC_UNLOCK_ENABLED"
+    if passive:
+        # Account discovery needs local configuration, never a token or session.
+        names = ("HOME", "USER", "PATH", "XDG_CONFIG_HOME", "OP_CONFIG_DIR", biometric)
+        env = {name: os.environ[name] for name in names if name in os.environ}
+    else:
+        env = {k: v for k, v in os.environ.items() if k in _BASE_ENV or k.startswith("OP_")}
+    # Allow an explicit value (including false), service account, Connect or
+    # CLI session to take precedence over the macOS desktop integration.
+    if sys.platform == "darwin" and biometric not in env and not _other_op_auth(os.environ):
+        env[biometric] = "true"
+    return env
 
 
 def _local_analysis(message: str) -> Assessment:
@@ -164,11 +196,11 @@ def _vault_key(reference: str) -> Ed25519PrivateKey:
     try:
         secret = subprocess.run(
             ["op", "read", reference, "--no-newline"],
-            env={k: v for k, v in os.environ.items() if k in _BASE_ENV or k.startswith("OP_")},
+            env=op_environment(passive=False),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
-            timeout=12,
+            timeout=OP_UNLOCK_TIMEOUT,
             check=True,
         ).stdout
     except OSError, subprocess.SubprocessError:
@@ -183,7 +215,7 @@ def _vault_key(reference: str) -> Ed25519PrivateKey:
 class Providers:
     """No network or 1Password reads at startup. Live failures never fall back."""
 
-    def __init__(self):
+    def __init__(self, *, reference: str | None = None):
         self._mode = os.environ.get("SANTASHIELD_ANALYST", "local")
         vault = os.environ.get("SANTASHIELD_VAULT", "local")
         try:
@@ -195,7 +227,9 @@ class Providers:
             raise ProviderError("Unknown analyst or vault configuration.") from None
         self.analyst_live = self._mode != "local"
         self.vault_live = vault != "local"
-        self._reference = os.environ.get("SANTASHIELD_OP_REF", "")
+        self._reference = (
+            os.environ.get("SANTASHIELD_OP_REF", "") if reference is None else reference
+        )
         self._local_key = None if self.vault_live else Ed25519PrivateKey.generate()
         self._lock = Lock()
         self.public_key = ""

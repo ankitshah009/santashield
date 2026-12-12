@@ -12,6 +12,8 @@ from santashield.ad_signer import verify_manifest
 from santashield.clearance import Proposal
 from santashield.verify import _unique, canonical
 
+from .activation import verify as verify_activation
+
 HERE = Path(__file__).resolve().parent
 SAMPLE = HERE.parent / "examples" / "campaign"
 # Cross-checked against the separate NP-042 recording receipt. A bundled demo
@@ -40,6 +42,7 @@ def _read_json(path: Path) -> dict:
 
 class Engine:
     def __init__(self):
+        self.require_activation = False
         # Fix the trust anchor and verified bytes for the lifetime of this instance.
         signed = _read_json(HERE / "manifest.json")
         if not verify_manifest(signed, DEMO_PIN):
@@ -76,7 +79,8 @@ class Engine:
                 session_id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL UNIQUE,
                 creative BLOB, copy TEXT NOT NULL, platform TEXT NOT NULL, market TEXT NOT NULL,
                 destination TEXT NOT NULL, ad_account TEXT NOT NULL, budget_cents INTEGER NOT NULL,
-                currency TEXT NOT NULL, evaluation_id TEXT NOT NULL, active INTEGER NOT NULL
+                currency TEXT NOT NULL, evaluation_id TEXT NOT NULL, active INTEGER NOT NULL,
+                activation BLOB
             ) STRICT;
             CREATE TABLE events(
                 session_id TEXT REFERENCES publisher(session_id) ON DELETE CASCADE,
@@ -101,7 +105,7 @@ class Engine:
             self._db.execute(
                 """INSERT INTO publisher VALUES (
                     :session_id, :publisher_id, NULL, :copy, :platform, :market, :destination,
-                    :ad_account, :budget_cents, :currency, :evaluation_id, 0
+                    :ad_account, :budget_cents, :currency, :evaluation_id, 0, NULL
                 )""",
                 self._approved
                 | {
@@ -150,7 +154,9 @@ class Engine:
         ):
             action = "drift"
         if active and (changes or action == "drift"):
-            self._db.execute("UPDATE publisher SET active=0 WHERE session_id=?", (session,))
+            self._db.execute(
+                "UPDATE publisher SET active=0, activation=NULL WHERE session_id=?", (session,)
+            )
             active = False
         status = "paused" if changes else "active" if active else "ready"
         if action:
@@ -178,7 +184,7 @@ class Engine:
                 "INSERT INTO events VALUES (?,?,?)", (session, event["revision"], json.dumps(event))
             )
             events.append(event)
-        return {
+        state = {
             "session_id": session,
             "publisher_id": row["publisher_id"],
             "revision": len(events),
@@ -191,6 +197,9 @@ class Engine:
             "changes": changes,
             "events": events,
         }
+        if active and row["activation"] is not None:
+            state["activation"] = json.loads(row["activation"])
+        return state
 
     def _edit(self, session: str, values: dict | None):
         if not isinstance(values, dict) or not values or not values.keys() <= EDITABLE:
@@ -205,11 +214,19 @@ class Engine:
         # Only fixed, allowlisted column names can reach this SQL. Values are bound.
         fields = ", ".join(f"{key}=?" for key in changes)
         self._db.execute(
-            f"UPDATE publisher SET {fields}, active=0 WHERE session_id=?",
+            f"UPDATE publisher SET {fields}, active=0, activation=NULL WHERE session_id=?",
             (*changes.values(), session),
         )
 
-    def act(self, session: str, revision: int, action: str, values: dict | None = None) -> dict:
+    def act(
+        self,
+        session: str,
+        revision: int,
+        action: str,
+        values: dict | None = None,
+        *,
+        authorization: tuple[dict, str] | None = None,
+    ) -> dict:
         with self._lock:
             # Persist a detected pause even if the requested transition is now stale.
             with self._db:
@@ -222,13 +239,31 @@ class Engine:
                 if action == "activate":
                     if before["status"] != "ready":
                         raise RuntimeError("Only an exact, inactive match can be activated.")
-                    self._db.execute("UPDATE publisher SET active=1 WHERE session_id=?", (session,))
+                    if self.require_activation and authorization is None:
+                        raise RuntimeError("Missing activation authorization.")
+                    record = None
+                    if authorization is not None:
+                        # Recheck after the vault call under the same lock as the transition.
+                        receipt, key = authorization
+                        record = canonical(receipt)
+                        frozen = json.loads(record)
+                        if (
+                            not verify_activation(frozen, signer_key=key, approval_key=DEMO_PIN)
+                            or frozen["payload"]["publisher_id"] != before["publisher_id"]
+                            or frozen["payload"]["revision"] != revision
+                            or canonical(frozen["manifest"]) != self._manifest
+                        ):
+                            raise RuntimeError("Activation authorization mismatch.")
+                    self._db.execute(
+                        "UPDATE publisher SET active=1, activation=? WHERE session_id=?",
+                        (record, session),
+                    )
                 elif action == "restore":
                     self._db.execute(
                         """UPDATE publisher SET creative=NULL, copy=:copy, platform=:platform,
                            market=:market, destination=:destination, ad_account=:ad_account,
                            budget_cents=:budget_cents, currency=:currency, evaluation_id=:evaluation_id,
-                           active=0 WHERE session_id=:session_id""",
+                           active=0, activation=NULL WHERE session_id=:session_id""",
                         self._approved | {"session_id": session},
                     )
                 elif action == "edit":

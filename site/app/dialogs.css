@@ -1,0 +1,571 @@
+/* Keep publisher controls independent of the shared-budget dialog. */
+:is(#editor, #files, #sheet, #judge) {
+  --inset: 26px;
+  --ink: #111c29;
+  --quiet: #56667b;
+  --rule: #e0e6ef;
+  --action: #2556de;
+  --good: #06785c;
+  --bad: #b92727;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+:is(#editor, #files, #sheet) {
+  width: min(660px, 96vw);
+  max-width: 96vw;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 76px;
+  background: white;
+}
+:is(#editor, #files, #sheet) .sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px var(--inset) 12px;
+  background: white;
+}
+:is(#editor, #files, #sheet) h2 {
+  font:
+    720 26px/1.15 DM,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+:is(#editor, #files, #sheet) .x {
+  flex: none;
+}
+:is(#editor, #files, #sheet, #judge) [hidden] {
+  display: none !important;
+}
+:is(#slot, #local-check, #content) {
+  padding: 0 var(--inset) var(--inset);
+}
+:is(#form-edit, #local-check, #content) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+}
+:is(#form-edit, #content) .buttons {
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+:is(#form-edit, #content) .buttons button,
+#verify-files {
+  min-height: 44px;
+  font-size: 15px;
+}
+:is(#form-edit, #local-check, #content) small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+:is(#local-check, #content) p {
+  color: var(--quiet);
+}
+:is(#form-edit, #local-check, #content) summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--action);
+}
+:is(#form-edit, #local-check, #content) summary::-webkit-details-marker {
+  display: none;
+}
+:is(#form-edit, #local-check, #content) summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -3px 3px 0 1px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+:is(#form-edit, #local-check, #content) details[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+/* Form controls */
+:is(#form-edit, #local-check) label {
+  display: block;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+:is(#form-edit, #local-check) :is(input, textarea) {
+  display: block;
+  margin: 5px 0 0;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #c7d1df;
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: white;
+  color: var(--ink);
+  font:
+    450 15px/1.38 DM,
+    sans-serif;
+  box-shadow: 0 1px 2px #12295006;
+}
+:is(#form-edit, #local-check) :is(input, textarea)::placeholder {
+  color: #647287;
+}
+:is(#form-edit, #local-check) :is(input, textarea):focus {
+  outline: 3px solid #2556de21;
+  outline-offset: 0;
+  border-color: var(--action);
+}
+:is(#form-edit, #local-check) :is(input, textarea):disabled {
+  background: #f3f6fb;
+}
+:is(#form-edit, #local-check, #content) :is(summary, a, button):focus-visible {
+  outline: 3px solid #89a9ff;
+  outline-offset: 2px;
+}
+:is(#notice, #form-error, #match-result, #snapshot-warning, #live-note, #integrity) {
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: #edf3ff;
+  color: #1b49ac;
+  font-weight: 560;
+  font-size: 14px;
+}
+:is(#match-result[data-ok='yes'], #integrity[data-valid='yes'], #live-note[data-state='active']) {
+  background: #e7f8f0;
+  color: var(--good);
+}
+#form-error,
+#match-result[data-ok='no'],
+#content #snapshot-warning,
+#integrity[data-valid='no'],
+#live-note[data-state='paused'] {
+  background: #fff0ef;
+  color: var(--bad);
+}
+
+/* The same form appears in the dialog and in a second publisher tab. */
+#form-edit {
+  gap: 13px;
+}
+#form-edit .editor-caption,
+#form-edit #separate,
+#files .sample,
+#files .sample a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#form-edit .editor-caption,
+#files .sample {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--quiet);
+}
+#form-edit #separate,
+#files .sample a {
+  color: var(--action);
+  font-weight: 650;
+  text-decoration: none;
+}
+#form-edit #separate:hover,
+#files .sample a:hover {
+  text-decoration: underline;
+}
+#form-edit #separate .icon,
+#files .sample .icon {
+  width: 16px;
+  height: 16px;
+}
+#form-edit .presets,
+#form-edit .input-row {
+  display: grid;
+  grid-template-columns: 1fr 0.75fr 1.25fr;
+  gap: 12px;
+}
+#form-edit .presets {
+  grid-template-columns: 1.1fr 1fr 0.9fr;
+  gap: 8px;
+}
+#form-edit .presets button,
+#files #sample-key {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f1f4f9;
+  color: #30425b;
+  font:
+    620 14px/1.3 DM,
+    sans-serif;
+  white-space: normal;
+}
+#form-edit .presets button:enabled:hover,
+#files #sample-key:enabled:hover {
+  background: #e4ecfe;
+  color: var(--action);
+}
+#form-edit #budget-input {
+  font-variant-numeric: tabular-nums;
+}
+#form-edit textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+#form-edit #text-input {
+  height: 68px;
+}
+#ask {
+  padding: 12px 14px;
+  border: 1px solid #d8e4ff;
+  border-radius: 12px;
+  background: #f5f8ff;
+}
+#ask > summary::after {
+  margin-left: auto;
+}
+#ask > summary .icon {
+  width: 18px;
+  height: 18px;
+}
+#ask > label {
+  margin-top: 9px;
+}
+#ask > small,
+#ask #draft {
+  margin-top: 9px;
+}
+#ask #draft {
+  padding: 8px 12px;
+  color: var(--action);
+  font-size: 14px;
+  background: white;
+  border: 1px solid #c7d7ff;
+}
+#ask #draft:enabled:hover {
+  background: #e8efff;
+}
+@media (min-width: 570px) {
+  #ask[open]::details-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 16px;
+  }
+  #ask > label,
+  #ask > textarea {
+    grid-column: 1 / -1;
+  }
+}
+#judge {
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+#judge-card {
+  padding: var(--inset);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 8px 24px #13265909;
+}
+#live-note {
+  margin-top: 14px;
+}
+
+/* Local export checker */
+#files .sample {
+  padding: 10px 14px;
+  background: #f3f7ff;
+  border-radius: 11px;
+}
+#files #sample-key {
+  background: white;
+  border: 1px solid #d6dff0;
+}
+#files #trusted-key {
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+}
+#local-check > small {
+  margin-top: -9px;
+}
+#local-check .uploads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#files input[type='file'] {
+  padding: 0 10px 0 0;
+  color: var(--quiet);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#files input::file-selector-button {
+  padding: 11px;
+  margin-right: 10px;
+  border: 0;
+  border-right: 1px solid var(--rule);
+  color: var(--ink);
+  background: #f4f7fa;
+  font:
+    630 13px/1.4 DM,
+    sans-serif;
+  cursor: pointer;
+}
+#files input:enabled::file-selector-button:hover {
+  background: #e6edfc;
+}
+#files details > small {
+  margin-top: 8px;
+}
+#match-result {
+  scroll-margin-block: 14px;
+}
+#verify-files {
+  justify-self: end;
+}
+
+/* Evidence and read-only launch details */
+#integrity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 16px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+#integrity .icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#content .keys {
+  margin: 0;
+  padding: 15px 17px;
+  border-radius: 12px;
+  background: #f5f7fa;
+}
+#content details .keys {
+  margin-top: 10px;
+}
+#content .keys dt {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--quiet);
+}
+#content .keys dd {
+  margin: 4px 0 0;
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+}
+#content .keys dd + dt {
+  margin-top: 13px;
+}
+#proof-line + .keys dd:first-of-type {
+  font:
+    710 29px/1.1 DM,
+    sans-serif;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+#integrity[data-valid='no'] ~ .keys dd:first-of-type {
+  color: var(--bad);
+}
+#sheet:has(.sheet-table) {
+  width: min(838px, 96vw);
+}
+#sheet .sheet-table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#sheet :is(th, td) {
+  vertical-align: top;
+  padding: 10px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#sheet th {
+  color: var(--quiet);
+  font-weight: 620;
+}
+#sheet th:first-child {
+  width: 23%;
+}
+#sheet td:first-child {
+  font-weight: 650;
+}
+#sheet .changed {
+  background: #fff4f3;
+}
+#sheet .changed td:last-child {
+  font-weight: 700;
+  color: var(--bad);
+}
+#content ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+#content li {
+  position: relative;
+  padding: 0 0 20px 24px;
+}
+#content li:last-child {
+  padding-bottom: 0;
+}
+#content .history li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #bac7da;
+}
+#content .history li:first-child::before {
+  background: var(--action);
+}
+#content .history li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 21px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--rule);
+}
+#content .event-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#content .history :is(p, details, span) {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+}
+#content #about-steps li {
+  padding-left: 40px;
+  color: var(--quiet);
+}
+#about-steps strong {
+  color: var(--ink);
+}
+#about-steps li::before {
+  content: counter(list-item);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: #edf3ff;
+  color: var(--action);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  font-weight: 700;
+}
+
+@media (max-width: 569px) {
+  :is(#editor, #files, #sheet, #judge) {
+    --inset: 16px;
+  }
+  :is(#editor, #files, #sheet) {
+    max-height: calc(100dvh - 16px);
+  }
+  :is(#editor, #files, #sheet) .sheet-head {
+    padding-top: 14px;
+  }
+  :is(#editor, #files, #sheet) h2 {
+    font-size: 22px;
+  }
+  #form-edit .input-row {
+    grid-template-columns: 1.2fr 1fr;
+  }
+  #form-edit .input-row label:last-child {
+    grid-column: 1 / -1;
+  }
+  #form-edit .presets {
+    gap: 5px;
+  }
+  #form-edit .presets button {
+    padding: 7px 5px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  #form-edit :is(input, textarea),
+  #files #trusted-key {
+    font-size: 16px;
+  }
+  #form-edit #text-input {
+    height: 94px;
+  }
+  #files .sample {
+    gap: 12px;
+    padding: 13px;
+  }
+  #local-check .uploads {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+  #verify-files,
+  #ask #draft {
+    width: 100%;
+    min-height: 44px;
+  }
+  #sheet .sheet-table {
+    font-size: 13px;
+  }
+  #sheet th:first-child {
+    width: 28%;
+  }
+  #sheet :is(th, td) {
+    padding: 9px 4px;
+  }
+  #integrity {
+    padding: 13px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 450px) {
+  :is(#form-edit, #content) .buttons {
+    flex-direction: column;
+  }
+  #files .sample {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #files .sample a {
+    justify-content: center;
+  }
+  #form-edit .editor-caption {
+    font-size: 13px;
+  }
+}

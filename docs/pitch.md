@@ -2,7 +2,7 @@
 
 **One job. Sign only the version the team approved.**
 
-Before the slot, rehearse **Santa’s reroute** at [the Grok workshop](http://127.0.0.1:8127) with `./demo xai`. Confirm **Grok API · Local key**. Press **R** for a fresh session and **F** for presentation mode. In another tab, keep the [offline workshop](http://127.0.0.1:8125) running with `./demo`. Have the captioned Grok recording ready.
+Before the slot, rehearse **Santa’s reroute** at [the Grok workshop](http://127.0.0.1:8127) with `./demo xai local`. Confirm **Grok API · Local key**. Press **R** for a fresh session and **F** for presentation mode. In another tab, keep the [offline workshop](http://127.0.0.1:8125) running with `./demo local local`. Have the captioned Grok recording ready.
 
 ## 60 seconds at the workshop
 
@@ -26,7 +26,7 @@ Click **Check against approval**. Pause on **Fresh review required**. Click **Re
 
 > “Only the original earns a signature. Before upload, the buyer can check the final files and settings offline. Nothing was published.”
 
-Show **Download manifest**. The [offline verifier](../scripts/verify_launch.py) checks final files against an independently trusted signer key. Live Aubric lookup is optional and read-only. The demo uses a local record and key. Live 1Password CLI verification is deferred.
+Show **Download manifest**. The [offline verifier](../scripts/verify_launch.py) checks final files against an independently trusted signer key. Live Aubric lookup is optional and read-only. This rehearsal uses a sample record and a temporary signing key. For the [desktop campaign demo](../preview/PLAYBOOK.md), use `./preview/run` to require 1Password at activation and finance closeout.
 
 ## If the judges want a turn
 

@@ -2,13 +2,19 @@
 
 The evaluation says **Ship**. Someone then adds “Guaranteed delivery by Christmas” to a $5,000 holiday ad. Does the approval cover that promise?
 
-## Try the sample
+## Try both sides of the handoff
 
-1. Run `./demo` and open [Campaign check](http://127.0.0.1:8125/campaign). **New claim** is selected. Open **Aubric · Sample evaluation** to compare the approved copy.
+**Buyer.** Launch `./preview/run offline`, open [SantaShield](http://127.0.0.1:8130) and choose **Review flagged ad**. The signed ad has a $5,000 budget. Its publisher copy has $50,000. Restore the approved version, activate it in the simulator, then add a new delivery promise and save. The launch pauses again.
+
+Choose **Check my files → Download sample ZIP**. Unzip the four files, select **Use sample key**, load the matching files and click **Verify on device**. Change `budget_cents` in `launch.json` from `500000` to `5000000`, reselect that file and verify again. The browser shows a $5,000 → $50,000 mismatch. Files stay on the device.
+
+**Reviewer.** In a second terminal, use the separate campaign signer to issue a fresh manifest.
+
+1. Run `./demo local local` and open [Campaign check](http://127.0.0.1:8125/campaign). **New claim** is selected. Open **Aubric · Sample evaluation** to compare the approved copy.
 2. Click **Check against approval**. The new promise requires fresh review and produces zero signing requests. **Edit draft** lets you try **URL swap** and **10× spend**. Both block launch.
 3. Choose **Restore & recheck** to discard all edits. Inspect the account, market and budget. **Confirm & sign** within two minutes, then **Download manifest**. Each successful review permits one signing attempt.
 
-This example uses a fictional local evaluation and a temporary Ed25519 key. Nothing goes live.
+The sample evaluation is fictional. The reviewer’s temporary Ed25519 key changes on restart. **Use sample key** works only with the pre-signed ZIP. A newly issued manifest requires the reviewer’s corresponding public key. Neither app publishes ads.
 
 ## Pilot with one reviewer and one media buyer
 
@@ -25,13 +31,16 @@ Keep the approved `creative.png`, exact UTF-8 `copy.txt` and [clearance.json](..
 | `approval.creative_sha256`, `approval.copy_sha256` | Lowercase hashes from `shasum -a 256 creative.png copy.txt` in the approval directory. Preserve line endings and spaces. |
 | `approval.destination`, `approval.ad_account`, `approval.budget_cents`, `approval.currency` | The media owner’s HTTPS URL, ad account, positive integer budget in cents and `USD`. |
 
-Confirm that these files are the ones evaluated. A URL alone cannot establish which bytes were reviewed. From the project root on a trusted machine, run the server with the approval directory.
+Confirm that these files are the ones evaluated. A URL alone cannot establish which bytes were reviewed. On a trusted machine, sign in to the 1Password CLI. Give the reviewer a dedicated, randomly generated signing secret of at least 32 bytes. Set `SANTASHIELD_OP_REF` to that field’s reference. Keep this key separate from simulator activation and finance closeout keys.
 
 ```bash
-SANTASHIELD_CAMPAIGN_DIR=/absolute/path/to/approval ./demo
+SANTASHIELD_OP_REF='op://SantaShield/Reviewer/password' \
+  SANTASHIELD_CAMPAIGN_DIR=/absolute/path/to/approval ./demo local 1password
 ```
 
-**Operator export** opens on the approved version without presets. Use **Swap image** and enter the buyer’s proposed copy and settings. Leave instructions blank offline. Optional Grok API review sends only the fictional note to xAI. A nonempty note without a valid assessment prevents signing.
+Open [Campaign check](http://127.0.0.1:8125/campaign). **Operator export** opens on the approved version without presets. Use **Swap image** and enter the buyer’s proposed copy and settings. Leave instructions blank in this mode.
+
+The default `./demo` enables both Grok and 1Password on [port 8127](http://127.0.0.1:8127/campaign). Use `./demo xai local` to rehearse with Grok and a temporary key. Optional Grok review in the campaign signer sends only the fictional note to xAI. A nonempty note without a valid assessment prevents signing.
 
 If a change is intentional, request a new evaluation and approval. Sign only the version the buyer will use.
 
@@ -39,7 +48,7 @@ If a change is intentional, request a new evaluation and approval. Sign only the
 
 Obtain the signed `manifest.json` and the reviewer’s trusted 64-character Ed25519 public key in hex. Confirm the key through a separate authenticated channel and set `TRUSTED_PUBLIC_KEY`. Never derive that trust from the manifest under review. Local keys change on restart.
 
-Save the planned settings from the buyer’s actual export as `final/launch.json` using exactly the seven [example fields](../examples/campaign/launch.json). Copying the approval values would leave the buyer’s changes unchecked.
+Save the planned settings from the buyer’s actual export as `final/launch.json` using exactly the seven [example fields](../examples/campaign/launch.json). Copying the approval values would leave the buyer’s changes unchecked. Use **Check my files** in the offline publisher, or run the same check from the project root.
 
 ```bash
 uv run --python 3.14 python -m scripts.verify_launch manifest.json \
@@ -59,8 +68,9 @@ For an existing evaluation, supply `AUBRIC_PLATFORM_URL` and `AUBRIC_API_KEY` th
 
 ```bash
 op run --environment YOUR_ENVIRONMENT_ID -- env \
+  SANTASHIELD_OP_REF='op://SantaShield/Reviewer/password' \
   SANTASHIELD_CAMPAIGN_DIR=/absolute/path/to/approval \
-  SANTASHIELD_LIVE_AUBRIC=1 ./demo
+  SANTASHIELD_LIVE_AUBRIC=1 ./demo local 1password
 ```
 
 The server [retrieves the report](https://aubric.ai/integrations) via `GET /v1/sessions/evaluations/{evaluation_id}` during review and before signing. Redirects, failures or conflicting IDs or verdicts prevent signing. Live access remains unverified.

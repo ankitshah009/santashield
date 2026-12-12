@@ -3,9 +3,11 @@
 import asyncio
 import json
 import os
+import secrets
 import sqlite3
 import subprocess
 import threading
+import time
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
@@ -15,15 +17,20 @@ from zipfile import ZipFile, ZipInfo
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, with_config
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from santashield.providers import ProviderError, Providers
+from santashield.providers import (
+    OP_UNLOCK_TIMEOUT,
+    ProviderError,
+    Providers,
+    op_desktop_auth,
+    op_environment,
+)
 from santashield.verify import _unique, canonical
 
-from . import instructions
+from . import activation, instructions
 from .audit import Auditor
 from .engine import DEMO_PIN, Engine
 from .proof import Witness, verify
@@ -31,9 +38,44 @@ from .race import BudgetDemo
 from .seal import seal
 
 ROOT = Path(__file__).resolve().parent
-WEB = ROOT / "web"
 MAX_REVISIONS = 128
 Revision = Annotated[int, Field(ge=1, le=2**31 - 1)]
+VaultStatus = Literal["disabled", "unavailable", "needs_unlock", "configured"]
+
+
+def _vault_probe(*, connect: bool) -> VaultStatus:
+    """Only explicit desktop sign-in may prompt. No probe reads any vault fields."""
+    env = op_environment(passive=not connect)
+    if connect:
+        # whoami only checks an existing session and cannot start desktop authorization.
+        desktop = op_desktop_auth(env)
+        command = ["op", "signin" if desktop else "whoami"]
+        timeout = OP_UNLOCK_TIMEOUT if desktop else 12
+    else:
+        command = ["op", "account", "list", "--format=json", "--cache=false"]
+        timeout = 2
+    try:
+        result = subprocess.run(
+            command,
+            check=False,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL if connect else subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=timeout,
+        )
+        if result.returncode:
+            return "needs_unlock"
+        if connect:
+            return "configured"
+        accounts = json.loads(result.stdout)
+        if not isinstance(accounts, list) or not all(isinstance(item, dict) for item in accounts):
+            return "unavailable"
+        return "configured" if accounts else "needs_unlock"
+    except subprocess.TimeoutExpired:
+        return "needs_unlock" if connect else "unavailable"
+    except OSError, subprocess.SubprocessError, ValueError, RecursionError:
+        return "unavailable"
 
 
 def _reject_constant(_: str):
@@ -102,13 +144,41 @@ class SealRequest(Start):
 
 
 def create_app(*, race_dir: Path | None = None) -> FastAPI:
+    bridge = os.getenv("SANTA_BRIDGE_TOKEN", "").encode()
     database = Engine()
     witness = Witness()
     auditor = Auditor()
     running = threading.Lock()
     budget_path = race_dir or ROOT.parent / ".local" / "budget"
     provider = Providers() if os.getenv("PREVIEW_SEAL") == "1" else None
+    closeout_provider = (
+        Providers(reference=os.getenv("SANTASHIELD_CLOSEOUT_REF") or None)
+        if provider is not None
+        else None
+    )
+    database.require_activation = provider is not None
+    activating: set[str] = set()
     sealing = bool(provider and provider.vault_live)
+    vault_lock = threading.Lock()
+    vault_expires = 0.0
+    vault_status: VaultStatus = "unavailable"
+
+    def status(*, connect: bool = False) -> VaultStatus:
+        nonlocal vault_status, vault_expires
+        if provider is None:
+            return "disabled"
+        if not sealing:
+            return "unavailable"
+        if not vault_lock.acquire(blocking=not connect):
+            raise HTTPException(429, "1Password is already checking the connection.")
+        try:
+            if connect or time.monotonic() >= vault_expires:
+                vault_status = _vault_probe(connect=connect)
+                vault_expires = time.monotonic() + 30
+            return vault_status
+        finally:
+            vault_lock.release()
+
     pending: dict[str, dict] = {}
     grok = instructions.available()
     # A single process owns this in-memory database. Long polls share the same
@@ -128,6 +198,10 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
+        if bridge:
+            supplied = request.headers.getlist("x-santa-bridge")
+            if len(supplied) != 1 or not secrets.compare_digest(supplied[0].encode(), bridge):
+                return JSONResponse({"detail": "Use the local SantaShield preview."}, 403)
         if request.method == "POST":
             origin = request.headers.get("origin")
             if (
@@ -170,10 +244,6 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
     async def expired(request, exc):
         return JSONResponse({"detail": "Session expired. Start a new simulation."}, 404)
 
-    @app.get("/")
-    def page():
-        return FileResponse(WEB / "index.html")
-
     @app.get("/creative")
     def image():
         return FileResponse(
@@ -202,7 +272,12 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
             "audit_key": auditor.public_key,
             "grok": grok,
             "sealing": sealing,
+            "vault_status": status(),
         }
+
+    @app.post("/api/connect")
+    def connect(body: Start):
+        return {"vault_status": status(connect=True)}
 
     @app.post("/api/race")
     def race(body: NewRace | ResumeRace):
@@ -244,7 +319,7 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
             latest = BudgetDemo(budget_path).result(body.pool)
             if canonical(latest) != canonical({k: audit[k] for k in latest}):
                 raise ValueError
-            signed = seal(audit, auditor_key=auditor.public_key, provider=provider)
+            signed = seal(audit, auditor_key=auditor.public_key, provider=closeout_provider)
             del pending[body.pool]
             return signed
         except ProviderError:
@@ -277,13 +352,17 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
                 except TimeoutError:
                     return await run_in_threadpool(database.read, body.session_id)
 
-    @app.post("/api/act")
-    async def act(body: Action):
+    async def transition(body: Action, authorization: tuple[dict, str] | None = None):
         async with updates:
             body.require_capacity()
             try:
                 state = await run_in_threadpool(
-                    database.act, body.session_id, body.revision, body.action, body.values
+                    database.act,
+                    body.session_id,
+                    body.revision,
+                    body.action,
+                    body.values,
+                    authorization=authorization,
                 )
             except RuntimeError:
                 raise HTTPException(
@@ -301,6 +380,34 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
         if state["revision"] != body.revision:
             raise HTTPException(409, "Another tab changed the ad. Review the latest version.")
         return state
+
+    @app.post("/api/act")
+    async def act(body: Action):
+        if body.action != "activate" or provider is None:
+            return await transition(body)
+        body.require_capacity()
+        if body.values is not None:
+            raise HTTPException(422, "Only edits accept values.")
+        # Only one operator prompt per session at a time. Do not hold the update
+        # condition or database lock during the vault call. A peer may still edit.
+        if body.session_id in activating:
+            raise HTTPException(409, "Activation is already in progress.")
+        activating.add(body.session_id)
+        try:
+            ready = await run_in_threadpool(current, body)
+            try:
+                receipt = await run_in_threadpool(
+                    activation.issue, ready, provider=provider, approval_key=DEMO_PIN
+                )
+            except ProviderError:
+                raise HTTPException(
+                    503, "1Password could not sign. Activation cancelled."
+                ) from None
+            except ValueError:
+                raise HTTPException(409, "Restore the approved ad before activation.") from None
+            return await transition(body, (receipt, provider.public_key))
+        finally:
+            activating.discard(body.session_id)
 
     @app.post("/api/suggest")
     async def suggest(body: Note):
@@ -333,8 +440,4 @@ def create_app(*, race_dir: Path | None = None) -> FastAPI:
             ) from None
         return bundle
 
-    app.mount("/web", StaticFiles(directory=WEB), name="preview")
-    app.mount(
-        "/static", StaticFiles(directory=ROOT.parent / "santashield" / "static"), name="common"
-    )
     return app

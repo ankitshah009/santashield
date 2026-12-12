@@ -15,3 +15,6 @@ artifacts/
 .local/
 
 *.seed
+.next/
+*.tsbuildinfo
+site/next-env.d.ts

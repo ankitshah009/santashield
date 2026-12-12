@@ -35,7 +35,9 @@ def require_sample(settings: dict) -> None:
         or settings.get("grok") is not False
         or settings.get("signer") != "Local key"
     ):
-        raise RuntimeError("Use ./demo on port 8125 with the bundled sample evaluation.")
+        raise RuntimeError(
+            "Use ./demo local local on port 8125 with the bundled sample evaluation."
+        )
 
 
 def verify_download(path: Path, record: dict) -> None:

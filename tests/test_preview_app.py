@@ -25,6 +25,7 @@ PRIVATE = "fictional-value-for-redaction-test"
 @pytest.fixture
 def database(monkeypatch):
     monkeypatch.setenv("PREVIEW_GROK", "0")
+    monkeypatch.setenv("PREVIEW_SEAL", "0")
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.setattr(
         instructions, "_request", Mock(side_effect=AssertionError("Unexpected outbound request"))
@@ -73,6 +74,10 @@ def read(client, state):
 def test_local_browser_boundary_and_asset_match(client):
     config = client.get("/config")
     assert config.json()["grok"] is False
+    assert config.json()["vault_status"] == "disabled"
+    assert client.post("/api/connect", json={}).json() == {"vault_status": "disabled"}
+    for path in ("/", "/web/index.html", "/static/style.css"):
+        assert client.get(path).status_code == 404
     assert config.headers["cache-control"] == "no-store"
     assert "frame-ancestors 'none'" in config.headers["content-security-policy"]
     assert client.get("/config", headers={"Host": "untrusted.example"}).status_code == 400
@@ -107,7 +112,9 @@ def test_example_zip_contains_only_the_signed_campaign(client):
             assert hashlib.sha256(archive.read(name)).hexdigest() == payload[field]
 
 
-@pytest.mark.parametrize("endpoint", ["start", "read", "act", "sync", "suggest", "proof"])
+@pytest.mark.parametrize(
+    "endpoint", ["start", "read", "act", "sync", "suggest", "proof", "connect"]
+)
 def test_all_actions_require_same_origin_json_and_preview_header(client, endpoint):
     path = f"/api/{endpoint}"
     assert (

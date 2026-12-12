@@ -13,6 +13,7 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(doctor, "ROOT", tmp_path)
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     monkeypatch.delenv("OP_SERVICE_ACCOUNT_TOKEN", raising=False)
+    monkeypatch.delenv("OP_BIOMETRIC_UNLOCK_ENABLED", raising=False)
     monkeypatch.setattr(doctor.shutil, "which", lambda name: f"/mock/{name}")
     monkeypatch.setattr(
         doctor, "HTTPConnection", Mock(side_effect=AssertionError("unexpected GET"))

@@ -3,8 +3,9 @@
 set -eu
 set +x
 cd "$(dirname "$0")"
-mode=${1:-local}
-vault=${2:-local}
+mode=${1:-xai}
+vault=${2:-1password}
+if [ "$#" -gt 2 ]; then echo "Usage: ./demo [local|grok-cli|xai] [local|1password]" >&2; exit 2; fi
 case "$mode" in
   local) port=8125 ;;
   grok-cli) port=8126 ;;
@@ -15,6 +16,7 @@ case "$vault" in
   local) ;;
   1password)
     command -v op >/dev/null || { echo "Install 1Password CLI first." >&2; exit 1; }
+    # The signer sets macOS desktop integration on the op process alone.
     export SANTASHIELD_OP_REF="${SANTASHIELD_OP_REF:-op://SantaShield/Orders/password}"
     ;;
   *) echo "Signing mode must be local or 1password." >&2; exit 2 ;;

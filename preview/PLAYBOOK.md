@@ -1,18 +1,32 @@
-# Who added the zero?
+# Who added a zero?
 
-Run `./preview/run` from the project root and open [SantaShield](http://127.0.0.1:8130) in Chrome. The sample campaign is fictional. The $45,000 difference is exposure in a simulation.
+Evergreen Toys approved $5,000. The publisher saved $50,000. The signature is valid. **Would you launch?**
+
+For a no-install walkthrough, open [santashield.vercel.app](https://santashield.vercel.app/) and choose **Review flagged ad**. Keep the publisher and review tabs in the same browser profile. **Shared budget → Replay race** steps through signed snapshots. Use the desktop version below for a fresh race, Grok drafts and 1Password signing.
+
+Use uv, Python 3.14, Node.js 22.14 or newer and npm. From the project root choose one mode, then open [SantaShield](http://127.0.0.1:8130) in Chrome. Select **Review flagged ad** for the holiday launch scenario or **Check my files** for an export. First launch may download dependencies and build the site. Every mode uses a fictional campaign, publisher and exchange. No ads run or money changes hands.
+
+| Command | Grok | Activation and finance |
+| --- | --- | --- |
+| `./preview/run offline` | Disabled | Rehearse activation without a vault. No finance seal. |
+| `./preview/run xai local` | Live drafts | Rehearse with Grok and no vault. No finance seal. |
+| `./preview/run` | Live drafts | 1Password required for activation and finance closeout. No automatic fallback. |
 
 ## One minute with a judge
 
 | Time | Show | Ask or explain |
 | --- | --- | --- |
-| 0–10s | **Review the launch** | “Evergreen signed off on $5,000. The publisher saved $50,000. Why is the signature still valid?” |
-| 10–20s | **Compare all**, then **Restore approved ad → Activate in simulator** | “The signature covers the original. We reread what the publisher saved and compare the image, copy and seven settings.” |
-| 20–35s | **Open publisher**. Let a judge change the copy and save in the second tab. | “Try adding a Christmas delivery promise. Watch the first tab pause the launch.” |
+| 0–10s | Point to the signed budget and publisher budget. | “The reviewer signed $5,000. What did the publisher actually save?” |
+| 10–20s | Choose **Restore approved ad → Activate in simulator** in rehearsal. | “The signature covers the original. We reread the publisher’s image, copy and seven settings. All nine must match.” |
+| 20–35s | Choose **Open publisher**. Let a judge select **New promise → Save to simulator** in the second tab. | “Did we approve guaranteed delivery by Christmas? Watch the first tab pause the launch.” |
 | 35–45s | **Verify proof → Change one digit → Restore digit** | “The approval and the history have separate signatures. A changed event breaks verification.” |
 | 45–60s | Close the proof. Choose **Shared budget → Start race → Retry safely → Revoke approval**. | “Four processes want $8,000. Two orders fit. One worker crashes. Can we recover its receipt without placing another order?” |
 
-For a longer demo, restart with `./preview/run xai` and a configured `XAI_API_KEY`. While active, choose **Try a publisher edit → Draft an edit with Grok**. Sending the sample request uses xAI credits. Review the proposed $7,299 budget and Christmas promise before saving. If drafting is unavailable, use **New promise** or type the edit directly.
+## Ask Grok for a change
+
+Set `XAI_API_KEY` in the environment or the ignored project `.env` before starting either live drafting mode. Use **Draft an edit with Grok → Send to Grok & draft**. The request sends the fictional instruction, sample copy and original budget to xAI and uses credits. Keep customer data out of this step.
+
+Review the proposed $7,299 budget and Christmas promise. Grok cannot authorize or save the edit. Choose **Save to simulator** and show both differences. If drafting is unavailable, use the **New promise** preset for a manual edit.
 
 ## What the race should show
 
@@ -41,12 +55,12 @@ uv run --python 3.14 python -m preview.proof proof.json \
 
 A valid proof describes the recorded state at export. The local witness cannot establish that an external publisher reported every edit or that an older proof is still current.
 
-## Finance closeout
+## Live activation and finance closeout
 
-1. [Sign in to the 1Password CLI](https://www.1password.dev/cli/app-integration/) on your machine. `op vault list` should succeed. Keep credentials outside the project, logs and chat.
-2. Use a dedicated generated signing secret with at least 32 random bytes of entropy. The default [secret reference](https://www.1password.dev/cli/reference/commands/read/) is `op://SantaShield/Closeout/password`. Override `SANTASHIELD_OP_REF` with a reference, never a secret value. Keep the finance signer separate from the order signer.
-3. Run `./preview/run local 1password` or `./preview/run xai 1password`. Start a new race and recover the receipt. Check that both sides show $4,000. Revoke the approval, review the exported audit and select **Seal with 1Password**.
-4. The server rereads both stores, compares them with the exact signed audit and checks for zero outstanding reservations. Only then does the signer read its configured field using `op read`. It derives an Ed25519 key in local process memory. The vault does not sign remotely. A failed unlock produces no countersignature. Retry from the same dialog.
+1. [Sign in to the 1Password CLI](https://www.1password.dev/cli/app-integration/) and prepare two distinct random signing secrets of at least 32 bytes each. Keep the values in the vault. Set only [secret references](https://www.1password.dev/cli/reference/commands/read/) in the launch environment.
+2. The operator reference `SANTASHIELD_OP_REF` defaults to `op://SantaShield/Orders/password`. Finance uses `SANTASHIELD_CLOSEOUT_REF` and defaults to `op://SantaShield/Closeout/password`. Run `./preview/run`, restore the ad and choose **Authorize with 1Password**. A new edit while the vault is unlocking invalidates that authorization. After a successful activation choose **Receipt** to [verify the revision offline](../docs/architecture.md#signatures-and-keys).
+3. Start a new race and recover the receipt. Check that both sides show $4,000. Revoke the approval, review the exported audit and select **Seal with 1Password**.
+4. The server rereads both stores, compares them with the signed audit and checks for zero outstanding reservations. Only then does the finance signer read its configured field using `op read`. Both signers derive Ed25519 keys in local process memory. A failed unlock produces no countersignature.
 5. Share the finance, audit and approval public keys separately with the verifier. The server's audit key changes on restart. This command verifies the three signatures and recomputes reconciliation without accessing the vault.
 
 ```bash

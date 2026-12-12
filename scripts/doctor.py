@@ -32,7 +32,7 @@ def key_status(path: Path) -> str:
     if not key:
         source = ".env"
         if not path.is_file() or path.is_symlink():
-            return "absent. For Grok API mode, set XAI_API_KEY or use the hidden ./demo xai prompt."
+            return "absent. Set XAI_API_KEY or use the hidden ./demo xai local prompt."
         try:
             from dotenv import dotenv_values
 
@@ -47,11 +47,12 @@ def key_status(path: Path) -> str:
 
 def account_count(op: str) -> int | None:
     # Restrict the child to local CLI configuration. Do not pass provider credentials.
-    allowed = ("HOME", "PATH", "USER", "XDG_CONFIG_HOME", "OP_CONFIG_DIR")
     try:
+        from santashield.providers import op_environment
+
         completed = subprocess.run(
             [op, "account", "list", "--format=json", "--cache=false"],
-            env={k: os.environ[k] for k in allowed if k in os.environ},
+            env=op_environment(passive=True),
             stdin=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -59,7 +60,7 @@ def account_count(op: str) -> int | None:
             timeout=3,
         )
         accounts = json.loads(completed.stdout)
-    except OSError, ValueError, RecursionError, subprocess.SubprocessError:
+    except ImportError, OSError, ValueError, RecursionError, subprocess.SubprocessError:
         return None
     return len(accounts) if isinstance(accounts, list) else None
 
@@ -109,7 +110,9 @@ def main() -> int:
     print("Selected modes only. No credentials or vault access tested.")
     for port in PORTS:
         print(f"{port} · {demo_status(port)}")
-    print("Start ./demo for offline mode or ./demo xai for Grok with a local signing key.")
+    print(
+        "Start ./demo local local for offline mode or ./demo xai local for Grok with a local signing key."
+    )
     return 0 if ready else 1
 
 

@@ -1,4 +1,4 @@
-"""Build the offline source distribution with an explicit, reviewed file list."""
+"""Build the source distribution with an explicit, reviewed file list."""
 
 import re
 import stat
@@ -7,12 +7,15 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 FILES = (
+    ".github/workflows/verify.yml",
     ".gitignore",
     ".python-version",
     "README.md",
     "demo",
+    "docs/architecture.md",
     "docs/aubric.md",
     "docs/event.md",
+    "docs/landing.jpg",
     "docs/pitch.md",
     "docs/portfolio.md",
     "docs/preview.jpg",
@@ -23,6 +26,7 @@ FILES = (
     "examples/campaign/launch.json",
     "preview/PLAYBOOK.md",
     "preview/__init__.py",
+    "preview/activation.py",
     "preview/app.py",
     "preview/audit.py",
     "preview/engine.py",
@@ -35,14 +39,7 @@ FILES = (
     "preview/reconcile.py",
     "preview/run",
     "preview/seal.py",
-    "preview/web/desk.css",
-    "preview/web/desk.js",
-    "preview/web/files.js",
-    "preview/web/index.html",
-    "preview/web/race.css",
-    "preview/web/race.js",
-    "preview/web/verify.js",
-    "preview/web/winter.png",
+    "preview/serve.py",
     "preview/worker.py",
     "pyproject.toml",
     "santashield/__init__.py",
@@ -77,7 +74,9 @@ FILES = (
     "scripts/campaign_drill.py",
     "scripts/capture.py",
     "scripts/check_campaign.py",
+    "scripts/check_hosted.py",
     "scripts/check_preview.py",
+    "scripts/check_receipts.py",
     "scripts/check_tools.py",
     "scripts/check_ui.py",
     "scripts/doctor.py",
@@ -89,7 +88,53 @@ FILES = (
     "scripts/preview_drill.py",
     "scripts/rehearse.py",
     "scripts/screens.py",
+    "scripts/stage_vercel.py",
     "scripts/verify_launch.py",
+    "site/app/api/[action]/route.ts",
+    "site/app/auth/Logout.tsx",
+    "site/app/auth/callback/route.ts",
+    "site/app/auth/logout/route.ts",
+    "site/app/auth/session/route.ts",
+    "site/app/auth/workos/route.ts",
+    "site/app/budget.css",
+    "site/app/config/route.ts",
+    "site/app/creative/route.ts",
+    "site/app/dialogs.css",
+    "site/app/example.zip/route.ts",
+    "site/app/globals.css",
+    "site/app/layout.tsx",
+    "site/app/login/login.module.css",
+    "site/app/login/page.tsx",
+    "site/app/operator/Inspector.tsx",
+    "site/app/operator/operator.css",
+    "site/app/operator/page.tsx",
+    "site/app/page.tsx",
+    "site/app/static/[name]/route.ts",
+    "site/components/Budget.tsx",
+    "site/components/Desk.tsx",
+    "site/components/DesktopEntry.tsx",
+    "site/components/Editor.tsx",
+    "site/components/Evidence.tsx",
+    "site/components/Files.tsx",
+    "site/components/UseCase.tsx",
+    "site/components/types.ts",
+    "site/components/ui.tsx",
+    "site/eslint.config.mjs",
+    "site/lib/assets.ts",
+    "site/lib/auth.ts",
+    "site/lib/bridge.ts",
+    "site/lib/browser-session.ts",
+    "site/lib/files.ts",
+    "site/lib/hosted.ts",
+    "site/lib/proof.ts",
+    "site/lib/receipts.ts",
+    "site/next.config.ts",
+    "site/package-lock.json",
+    "site/package.json",
+    "site/proxy.ts",
+    "site/tsconfig.json",
+    "site/vercel.json",
+    "tests/test_activation.py",
     "tests/test_ad_signer.py",
     "tests/test_app.py",
     "tests/test_aubric.py",
@@ -99,6 +144,7 @@ FILES = (
     "tests/test_doctor.py",
     "tests/test_evaluate.py",
     "tests/test_exchange.py",
+    "tests/test_hosted.py",
     "tests/test_inbox.py",
     "tests/test_instructions.py",
     "tests/test_launch.py",
@@ -112,13 +158,21 @@ FILES = (
     "tests/test_race.py",
     "tests/test_reconcile.py",
     "tests/test_seal.py",
+    "tests/test_serve.py",
+    "tests/test_site.py",
+    "tests/test_stage_vercel.py",
     "tests/test_verify.py",
     "uv.lock",
 )
 
-# Fail without printing the match if a sponsor token or private key is pasted into source.
+# Fail without printing the match if a provider token, session secret or private
+# key is pasted into an approved file. Generated state stays outside FILES.
 SENSITIVE = re.compile(
-    rb"\b(?:xai-|ops_|opsv_|sk-)[A-Za-z0-9_.-]{24,}|-----BEGIN [ A-Z]*PRIVATE KEY-----"
+    rb"\b(?:xai-|ops_|opsv_|sk-|vcp_)[A-Za-z0-9_.-]{24,}"
+    rb"|-----BEGIN [ A-Z]*PRIVATE KEY-----"
+    rb"|\b(?:SANTA_(?:SESSION_SECRET|BRIDGE_TOKEN|OPERATOR_CODE|OPERATOR_HASH)"
+    rb"|VERCEL_TOKEN|XAI_API_KEY|OP_SERVICE_ACCOUNT_TOKEN|WORKOS_API_KEY)"
+    rb"""['"]?\s*[:=]\s*['"]?[A-Za-z0-9+/_=.\-]{24,}"""
 )
 
 

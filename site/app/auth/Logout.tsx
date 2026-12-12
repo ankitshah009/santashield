@@ -1,0 +1,248 @@
+'use client'
+
+import { useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, FileCheck2, KeyRound, LoaderCircle, LogOut, X } from 'lucide-react'
+import Files from '../../components/Files'
+import type { Role } from '../../lib/auth'
+import styles from '../login/login.module.css'
+
+async function submit(route: 'session' | 'logout', body: object) {
+  const response = await fetch('/auth/' + route, {
+    method: 'POST',
+    cache: 'no-store',
+    redirect: 'error',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-SantaShield': 'login' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
+  })
+  return response.status
+}
+
+export default function Logout({ role }: { role: Role }) {
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function logout() {
+    if (pending) return
+    setPending(true)
+    try {
+      if ((await submit('logout', {})) !== 200) throw new Error()
+    } catch {
+      setPending(false)
+      setFailed(true)
+      return
+    }
+    try {
+      for (const name of Object.keys(localStorage)) {
+        if (name.startsWith('santashield:review:')) localStorage.removeItem(name)
+      }
+    } catch {
+      // Browser storage can be disabled. The server has already cleared the session cookie.
+    }
+    window.location.replace('/login')
+  }
+  return (
+    <button
+      type="button"
+      id="logout"
+      className={styles.logout}
+      aria-label="Sign out"
+      title={failed ? 'Sign out failed. Retry' : 'Sign out of ' + role + ' session'}
+      onClick={logout}
+      disabled={pending}
+    >
+      {failed ? 'Retry sign out' : <span>{role === 'operator' ? 'Operator' : 'Reviewer'}</span>}
+      <LogOut aria-hidden />
+    </button>
+  )
+}
+
+function useSignIn() {
+  const [pending, setPending] = useState<Role | null>(null)
+  const [error, setError] = useState('')
+  async function enter(role: Role, code?: string) {
+    if (pending) return
+    setError('')
+    setPending(role)
+    try {
+      const status = await submit('session', role === 'operator' ? { role, code } : { role })
+      if (status === 200) {
+        window.location.replace(role === 'operator' ? '/operator' : '/')
+        return
+      }
+      setError(
+        status === 401
+          ? 'That access code did not match. Try again.'
+          : 'Could not open a session. Try again shortly.',
+      )
+    } catch {
+      setError('Check your connection and try again.')
+    }
+    setPending(null)
+  }
+  return { pending, error, setError, enter }
+}
+
+export function AccessControls({ operator, workos }: { operator: boolean; workos: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const { pending, error, setError, enter } = useSignIn()
+  function operatorLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const code = String(new FormData(event.currentTarget).get('code') ?? '').trim()
+    if (!code) {
+      setError('Enter your operator access code.')
+      return
+    }
+    event.currentTarget.reset()
+    void enter('operator', code)
+  }
+  return (
+    <>
+      {workos && (
+        <a className={styles.workos} href="/auth/workos" id="workos-sign-in">
+          Sign in with WorkOS
+          <ArrowRight aria-hidden />
+        </a>
+      )}
+      {operator && (
+        <>
+          <button
+            type="button"
+            id="operator-toggle"
+            className={styles.operator}
+            disabled={!!pending}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setError('')
+              dialog.current?.showModal()
+            }}
+          >
+            <KeyRound aria-hidden />
+            Operator sign-in
+          </button>
+          <dialog
+            ref={dialog}
+            className={styles.dialog}
+            aria-labelledby="operator-title"
+            onCancel={(event) => {
+              if (pending) event.preventDefault()
+            }}
+            onClose={() => {
+              setError('')
+              dialog.current?.querySelector('form')?.reset()
+            }}
+          >
+            <form onSubmit={operatorLogin}>
+              <div className={styles.modalHeader}>
+                <h2 id="operator-title">Operator sign-in</h2>
+                <button
+                  className="x"
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => dialog.current?.close()}
+                  disabled={!!pending}
+                >
+                  <X />
+                </button>
+              </div>
+              <p>Use your SantaShield access code to open the receipt inspector.</p>
+              <label htmlFor="operator-code">Operator access code</label>
+              <input
+                type="password"
+                name="code"
+                id="operator-code"
+                required
+                autoComplete="current-password"
+                spellCheck={false}
+                maxLength={256}
+                disabled={!!pending}
+              />
+              {error && (
+                <p role="alert" id="login-error" className={styles.error}>
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                id="operator-sign-in"
+                className={styles.try}
+                disabled={!!pending}
+              >
+                {pending === 'operator' ? (
+                  <>
+                    Signing in
+                    <LoaderCircle className="spin" />
+                  </>
+                ) : (
+                  <>
+                    Sign in
+                    <ArrowRight aria-hidden />
+                  </>
+                )}
+              </button>
+            </form>
+          </dialog>
+        </>
+      )}
+    </>
+  )
+}
+
+// Public key for the Evergreen sample only, pinned independently of the files
+// the reviewer chooses. Opening the checker does not start a session.
+const sample = {
+  approval_key: 'e4436109fee15ff71771ff80c54fc5d6986dbed3b5fc8346800759d9860ca3cf',
+  witness_key: '',
+  audit_key: '',
+  vault_status: 'disabled',
+  grok: false,
+  sealing: false,
+} as const
+
+export function LoginControls({ desktop }: { desktop: boolean }) {
+  const { pending, error, enter } = useSignIn()
+  const [files, setFiles] = useState(false)
+  return (
+    <div className={styles.entry}>
+      <button
+        type="button"
+        id="try-campaign"
+        className={styles.try}
+        disabled={!!pending}
+        onClick={() => {
+          if (desktop) window.location.hash = 'launch'
+          else void enter('reviewer')
+        }}
+      >
+        {pending ? (
+          <>
+            Opening campaign
+            <LoaderCircle className="spin" />
+          </>
+        ) : (
+          <>
+            Review flagged ad
+            <ArrowRight aria-hidden />
+          </>
+        )}
+      </button>
+      <button
+        type="button"
+        id="check-export"
+        className={styles.secondary}
+        aria-haspopup="dialog"
+        disabled={!!pending}
+        onClick={() => setFiles(true)}
+      >
+        <FileCheck2 aria-hidden />
+        Check my files
+      </button>
+      {error && (
+        <p role="alert" id="review-error" className={styles.error}>
+          {error}
+        </p>
+      )}
+      {files && <Files config={sample} open onClose={() => setFiles(false)} />}
+    </div>
+  )
+}

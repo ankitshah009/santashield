@@ -4,13 +4,17 @@
 
 SantaShield checks the action about to happen against the version a person approved. In Santa’s workshop, Grok flags a suspicious payment request. The agent catches the changed account, retrieves the trusted order and signs a release for a hundred toys.
 
-The same problem follows those toys into a holiday ad. A sample Aubric review says Ship. A media buyer approves the exact image, copy, account, market, destination and spend. SantaShield reads the saved ad back from a simulated publisher and stops a $45,000 discrepancy. A judge can edit the campaign from another tab. Grok can suggest changes. Only an exact match can be activated.
+The same problem follows those toys into a holiday ad. A sample Aubric review says Ship. A media buyer approves the exact image, copy and seven launch settings. SantaShield reads the saved ad back from a simulated publisher and catches a $45,000 discrepancy. Change the promise in a second tab and watch the first tab pause the campaign.
+
+On desktop, Grok can draft a change. A person chooses whether to save it. Only an exact match is eligible for activation. The service reads a dedicated 1Password field to sign that revision, then checks again before activating. In a live run, changing the budget by a single cent invalidated the activation.
 
 ## The part to try live
 
-Choose **Shared budget → Start race**. Four buying processes each request $2,000 against one signed $5,000 approval. Two get through. One worker exits after delivery, before the controller gets its receipt. The controller keeps the amount reserved. **Retry safely** retrieves the original receipt. **Revoke approval** blocks even $1 of the $1,000 left over.
+Open [SantaShield](https://santashield.vercel.app/) and choose **Review flagged ad** to compare the approved campaign with the publisher’s version. Or choose **Check my files** to verify an actual export on your device.
 
-Two SQLite stores independently enforce the budget. Short-lived Ed25519 tickets bind each placement to the approval and buyer. A replacement worker gets a fresh lease. The exchange deduplicates on the original request ID. Finance can verify a signed reconciliation offline.
+Choose **Shared budget → Start race** on desktop or **Replay race** for the signed recording on the hosted site. Four buying processes each request $2,000 against one signed $5,000 approval. Two get through. One worker exits after delivery, before the controller gets its receipt. The controller keeps the amount reserved. **Retry safely** retrieves the original receipt. **Revoke approval** blocks even $1 of the $1,000 left over.
+
+Two SQLite stores independently enforce the budget. Short-lived Ed25519 tickets bind each placement to the approval and buyer. A replacement worker gets a fresh lease. The exchange deduplicates on the original request ID. In the desktop run, a second 1Password field supplied a distinct finance key. The signed closeout verified offline.
 
 In a separate local drill, 256 bids were each submitted twice. The exchange recorded 128 placements totaling $4,992 under the $5,000 cap. Crash recovery closed the $39 difference with zero duplicate placements. Run `uv run --python 3.14 python -m scripts.budget_drill` to reproduce it.
 
@@ -18,4 +22,4 @@ In a separate local drill, 256 bids were each submitted twice. The exchange reco
 
 An agency can check an actual export in its browser or check a [batch of campaigns](portfolio.md) in a release pipeline. The proposed [Aubric pilot](../preview/PLAYBOOK.md) measures review time, false alarms and changes the existing handoff missed.
 
-The recording uses live xAI calls and local signing keys. Optional 1Password CLI signing requires a dedicated signing secret. The demo uses a sample Aubric evaluation. No connected ad account, live 1Password vault or live Aubric verdict was used. Money, goods, placements and savings are simulated.
+The workshop uses a temporary signing key. In the campaign recording, the desktop service reads a dedicated field from 1Password to sign the restored $5,000 revision. Grok drafts a $7,299 budget and a Christmas delivery promise. The hosted reviewer has no access to those credentials. The campaign uses a fictional Aubric evaluation and a simulated publisher. No ads ran or goods shipped.

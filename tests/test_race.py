@@ -21,6 +21,7 @@ HEADERS = {"X-SantaShield": "preview", "Origin": "http://testserver"}
 def offline(monkeypatch):
     monkeypatch.setenv("PREVIEW_SEAL", "0")
     monkeypatch.setenv("PREVIEW_GROK", "0")
+    monkeypatch.setattr(app, "_vault_probe", Mock(return_value="configured"))
     monkeypatch.setattr(providers, "_vault_key", Mock(side_effect=AssertionError("Real vault")))
 
 

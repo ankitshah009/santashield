@@ -4,6 +4,7 @@ import json
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from functools import partial
 from pathlib import Path
 from threading import Lock
@@ -14,15 +15,15 @@ from playwright.sync_api import Error, Page, Route, expect, sync_playwright
 
 from preview.audit import verify
 from santashield.verify import _unique
-from scripts.check_preview import URL, layout
+from scripts.check_preview import NEXT_ASSET, READS, URL, layout
 
 SIZES = ((360, 740), (390, 844), (1280, 720), (1440, 810))
 STEPS = (("run", "interrupted"), ("recover", "recovered"), ("revoke", "revoked"))
 RACE = Lock()
 
 
-def check_files(page: Page, pin: str, errors: list[str]) -> None:
-    page.locator("#own").click()
+def check_files(page: Page, pin: str, errors: list[str], *, trigger: str = "#own") -> None:
+    page.locator(trigger).click()
     with page.expect_download() as download:
         page.locator('#files [href="/example.zip"]').click()
     with ZipFile(download.value.path()) as sample:
@@ -72,15 +73,18 @@ def check_files(page: Page, pin: str, errors: list[str]) -> None:
     expect(page.locator("#files")).to_be_hidden()
 
 
-def check_race(page: Page, keys: dict[str, str], errors: list[str]) -> None:
+def check_race(page: Page, keys: dict[str, str], errors: list[str], *, origin: str = URL) -> None:
     page.locator("#race").click()
     panel = page.locator("#race-panel")
     expect(panel).to_have_attribute("data-phase", "ready")
     expect(page.locator("#race-export")).to_be_hidden()
     receipts = None
     for action, phase in STEPS:
-        # Only the server's race endpoint requires exclusive access.
-        with RACE, page.expect_response(URL + "/api/race", timeout=32_000) as reply:
+        # Only the local server's worker simulation requires exclusive access.
+        with (
+            RACE if origin == URL else nullcontext(),
+            page.expect_response(origin + "/api/race", timeout=32_000) as reply,
+        ):
             page.locator("#race-" + action).click()
         if not reply.value.ok:
             raise RuntimeError(f"Race {action} returned HTTP {reply.value.status}")
@@ -125,14 +129,12 @@ def run(size: tuple[int, int], keys: dict[str, str]) -> str:
         path = request.url.removeprefix(URL)
         allowed = False
         if phase == "load" and request.method == "GET":
-            allowed = path in {"/", "/config", "/creative", "/example.zip"} or path.startswith(
-                ("/web/", "/static/")
-            )
+            allowed = path in READS or path == "/example.zip" or bool(NEXT_ASSET.fullmatch(path))
             if path == "/example.zip":
                 phase = "files"
         elif phase == "race" and request.method == "GET":
             # Newly inserted order and timeline icons use the shared SVG sprite.
-            allowed = path == "/static/icons.svg"
+            allowed = path == "/static/icons.svg" or bool(NEXT_ASSET.fullmatch(path))
         elif request.method == "POST":
             if path == "/api/sync":
                 # During file selection, allow only the preexisting simulator poll.
@@ -143,7 +145,7 @@ def run(size: tuple[int, int], keys: dict[str, str]) -> str:
                 allowed = phase == "load" and request.post_data == "{}"
             elif path == "/api/race":
                 allowed = phase == "race"
-        if allowed and request.url.startswith(URL + "/") and "?" not in path:
+        if allowed and request.url.startswith(URL + "/"):
             route.continue_()
         else:
             errors.append(f"Blocked unexpected {request.resource_type} request during {phase}")
@@ -171,6 +173,7 @@ def run(size: tuple[int, int], keys: dict[str, str]) -> str:
                 page.on("pageerror", lambda _: errors.append("Browser error"))
                 page.set_default_timeout(8_000)
                 page.goto(URL)
+                page.locator("#try-campaign").click()
                 page.locator("body[data-state=paused]").wait_for()
                 check_files(page, keys["approval_key"], errors)
                 phase = "race"
@@ -190,8 +193,8 @@ def main() -> int:
         .raise_for_status()
         .json()
     )
-    if config.get("grok") is not False:
-        raise SystemExit("Use the offline preview on port 8131 with Grok disabled.")
+    if config.get("grok") is not False or config.get("sealing") is not False:
+        raise SystemExit("Use the offline preview on port 8131 with both providers disabled.")
     keys = {"public_key": config["audit_key"], "approval_key": config["approval_key"]}
     with ThreadPoolExecutor(max_workers=os.process_cpu_count() or 1) as pool:
         results = list(pool.map(partial(run, keys=keys), SIZES))

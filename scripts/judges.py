@@ -1,5 +1,7 @@
-"""Assemble the local judge handoff from the approved demo and evidence files."""
+"""Assemble a judge handoff, optionally verifying the recorded operator receipt."""
 
+import argparse
+import json
 import re
 import stat
 from base64 import b64encode
@@ -8,6 +10,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
+from preview import activation
+from preview.engine import DEMO_PIN
+from santashield.verify import _unique, canonical
 from scripts.package import FILES, SENSITIVE, source
 
 INPUTS = {
@@ -27,6 +32,20 @@ INPUTS = {
     "budget-drill.md": "budget-drill.md",
 }
 START = "START-HERE.html"
+ACTIVATION = "activation.json"
+
+RECEIPT = """<div class="row">
+<a href="activation.json" download>Activation receipt · JSON</a><span>Signed revision 3</span>
+</div>
+<details>
+<summary>Verify the activation without a vault</summary>
+<p>Save <strong>activation.json</strong> in the unzipped source folder, alongside
+<strong>README.md</strong>. Run this command there. First setup may need internet access.</p>
+<pre>uv run --python 3.14 --frozen python -m preview.activation activation.json --signer-key __SIGNER__ --approval-key __APPROVAL__</pre>
+<p>The two public keys check the sample approval and the operator’s decision to activate
+revision 3. Confirm public keys independently when verifying someone’s identity.
+The receipt cannot establish where the signing secret was stored or whether an ad ran.</p>
+</details>"""
 
 PAGE = """<!doctype html>
 <html lang="en">
@@ -79,6 +98,11 @@ padding:13px 20px;border-radius:10px;color:var(--pine);text-decoration:none;marg
 .proof p,.workshop p,footer{color:var(--muted)}
 .proof p+p{margin-top:12px}
 code{font:600 .92em ui-monospace,monospace;white-space:nowrap;color:var(--ink)}
+details{padding:8px 0 12px}
+summary{color:#0a5745;font-weight:680;cursor:pointer}
+details p{font-size:14px;margin-top:9px}
+pre{font:500 13px/1.5 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;
+padding:12px;border-radius:10px;background:#e7eee2}
 .row{border-top:1px solid #ced8c9;padding:8px 0;gap:0 14px}
 .row span{font-size:14px;color:var(--muted)}
 .row:last-child{border-bottom:1px solid #ced8c9}
@@ -155,9 +179,13 @@ SantaShield reads back the creative, copy and seven launch settings, then pauses
 <section aria-labelledby="try">
 <span class="kicker">Try the simulator</span>
 <h2 id="try">Can a retry charge twice?</h2>
-<p>With <strong>uv</strong> installed, unzip the source and run <code>./preview/run</code>
-from the <code>santashield</code> folder. Open <code>127.0.0.1:8130</code> in Chrome.</p>
-<p>Choose <strong>Shared budget → Start race</strong>. Four buyers ask for $2,000 each.
+<p>For a browser walkthrough, visit <code>https://santashield.vercel.app</code>
+and choose <strong>Review flagged ad</strong>. The hosted race replays signed snapshots.</p>
+<p>Install <strong>uv, Node.js 22.14 or newer and npm</strong>. Unzip the source and run
+<code>./preview/run offline</code> from the <code>santashield</code> folder.
+First setup may need internet access. Open <code>127.0.0.1:8130</code> in Chrome.</p>
+<p>Choose <strong>Review flagged ad</strong>, then <strong>Shared budget → Start race</strong>.
+Four buyers ask for $2,000 each.
 Two fit. One worker crashes after delivery. Choose <strong>Retry safely</strong> and count
 the receipts. Still two. Now <strong>Revoke approval</strong> and watch even $1 fail.</p>
 </section>
@@ -165,6 +193,7 @@ the receipts. Still two. Now <strong>Revoke approval</strong> and watch even $1 
 <span class="kicker">Local test results</span>
 <h2 id="evidence">Check the evidence</h2>
 <div class="row"><a href="manifest.json" download>Signed approval · JSON</a><span>Sample ad</span></div>
+__ACTIVATION__
 <div class="row"><a href="campaign-drill.md" download>Final files · MD</a><span>10 export cases</span></div>
 <div class="row"><a href="publisher-drill.md" download>Publisher history · MD</a><span>512 checks</span></div>
 <div class="row"><a href="budget-drill.md" download>Crash recovery · MD</a><span>128 simulated placements</span></div>
@@ -183,18 +212,17 @@ the receipts. Still two. Now <strong>Revoke approval</strong> and watch even $1 
 </nav>
 </section>
 <footer>
-<p><strong>What ran.</strong> The film uses the live Grok API to flag suspicious wording
-and draft an ad edit. Local rules control approval. The recordings use local Ed25519 keys.
-Optional 1Password CLI signing in the workshop remains unverified with a live vault.</p>
-<p><strong>Scope.</strong> The Aubric verdict is a sample. The publisher and exchange
-run locally. The $45,000 is a simulated budget difference. No ad ran, no money moved
-and no toys shipped.</p>
+<p>The film uses the <strong>Grok API</strong> to flag suspicious wording and draft an ad edit.
+The toy workshop uses a temporary Ed25519 key. __SIGNING_SCOPE__
+The offline rehearsal requires no credentials.</p>
+<p>The <strong>Aubric verdict</strong> is a sample. The publisher and exchange run locally.
+The $45,000 is a simulated budget difference. No ad ran, no money moved and no toys shipped.</p>
 </footer>
 </main></body></html>
 """
 
 
-def _page(srt: bytes) -> bytes:
+def _page(srt: bytes, receipt: str = "") -> bytes:
     # Inline the browser's WebVTT track so a file:// page needs no caption server.
     # The SRT itself stays untouched for players and editors that support it.
     text = srt.decode("utf-8-sig").replace("\r\n", "\n").strip()
@@ -205,29 +233,73 @@ def _page(srt: bytes) -> bytes:
     if not cues:
         raise ValueError("Expected timed English captions.")
     track = b64encode(("WEBVTT\n\n" + vtt + "\n\n").encode()).decode("ascii")
-    return PAGE.replace("__VTT__", track).encode()
+    scope = (
+        "In the campaign clip, the desktop service reads a dedicated <strong>1Password</strong> "
+        "field to sign the restored $5,000 revision."
+        if receipt
+        else "The desktop campaign simulator requires 1Password for live signing."
+    )
+    return (
+        PAGE.replace("__VTT__", track)
+        .replace("__ACTIVATION__", receipt)
+        .replace("__SIGNING_SCOPE__", scope)
+        .encode()
+    )
 
 
-def _check_source(data: bytes) -> None:
+def _activation(root: Path, signer_key: str) -> tuple[bytes, str]:
+    """Accept only the public sample receipt, under a separately supplied signer pin."""
+    data = source(root / "artifacts", "youtube/activation.json")
+    if len(data) > 65_536 or not re.fullmatch("[0-9a-f]{64}", signer_key):
+        raise ValueError("Invalid operator public key or activation size.")
+    try:
+        receipt = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
+        if (
+            not activation.verify(receipt, signer_key=signer_key, approval_key=DEMO_PIN)
+            or receipt["payload"]["revision"] != 2
+            or canonical(receipt["manifest"])
+            != canonical(
+                json.loads(source(root, "preview/manifest.json"), object_pairs_hook=_unique)
+            )
+        ):
+            raise ValueError
+    except ValueError, RecursionError:
+        raise ValueError("Expected a verified activation of the sample campaign.") from None
+    return data, RECEIPT.replace("__SIGNER__", signer_key).replace("__APPROVAL__", DEMO_PIN)
+
+
+def _check_source(data: bytes, *, root: Path | None = None) -> None:
     # The nested archive must also contain only the reviewed source paths.
     with ZipFile(BytesIO(data)) as archive:
         expected = {f"santashield/{name}" for name in FILES}
         if set(archive.namelist()) != expected or len(archive.infolist()) != len(expected):
             raise ValueError("Rebuild the source ZIP using scripts.package.")
         for item in archive.infolist():
-            if not stat.S_ISREG(item.external_attr >> 16) or SENSITIVE.search(archive.read(item)):
+            path = item.filename.removeprefix("santashield/")
+            mode = 0o755 if path in {"demo", "preview/run"} else 0o644
+            if item.external_attr >> 16 != (stat.S_IFREG | mode):
                 raise ValueError("Invalid file in the source ZIP.")
+            contents = archive.read(item)
+            if SENSITIVE.search(contents):
+                raise ValueError("Invalid file in the source ZIP.")
+            if root is not None and contents != source(root, path):
+                raise ValueError("Source ZIP is stale. Rebuild it using scripts.package.")
 
 
-def build(root: Path) -> Path:
+def build(root: Path, *, activation_key: str | None = None) -> Path:
     out = root / "artifacts"
     folder = out / "SantaShield"
     destination = out / "SantaShield-judges.zip"
     if any(path.is_symlink() for path in (root, out, folder, destination)):
         raise ValueError("Refusing symlink in the judge output path.")
-    names = (START, *INPUTS)
     captions = source(out, INPUTS["SantaShield.en.srt"])
-    generated = {START: _page(captions), "SantaShield.en.srt": captions}
+    generated = {"SantaShield.en.srt": captions}
+    receipt = ""
+    names = (START, *INPUTS)
+    if activation_key is not None:
+        generated[ACTIVATION], receipt = _activation(root, activation_key)
+        names = (*names, ACTIVATION)
+    generated[START] = _page(captions, receipt)
     with TemporaryDirectory(dir=out) as temporary:
         stage = Path(temporary)
         archive = stage / destination.name
@@ -237,7 +309,7 @@ def build(root: Path) -> Path:
                 if not data:
                     raise ValueError(f"Empty judge file: {name}")
                 if name == "santashield-source.zip":
-                    _check_source(data)
+                    _check_source(data, root=root)
                 (stage / name).write_bytes(data)
                 item = ZipInfo(f"SantaShield/{name}")
                 item.create_system = 3
@@ -253,4 +325,7 @@ def build(root: Path) -> Path:
 
 
 if __name__ == "__main__":
-    print(build(Path(__file__).absolute().parents[1]))
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--activation-key", help="Trusted public key for youtube/activation.json")
+    args = parser.parse_args()
+    print(build(Path(__file__).absolute().parents[1], activation_key=args.activation_key))
