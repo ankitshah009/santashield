@@ -1,0 +1,40 @@
+#!/bin/bash
+# Never pass a token as an argument. Do not echo environment values.
+set -eu
+set +x
+cd "$(dirname "$0")"
+mode=${1:-local}
+vault=${2:-local}
+case "$mode" in
+  local) port=8125 ;;
+  grok-cli) port=8126 ;;
+  xai) port=8127 ;;
+  *) echo "Usage: ./demo [local|grok-cli|xai] [local|1password]" >&2; exit 2 ;;
+esac
+case "$vault" in
+  local) ;;
+  1password)
+    command -v op >/dev/null || { echo "Install 1Password CLI first." >&2; exit 1; }
+    export SANTASHIELD_OP_REF="${SANTASHIELD_OP_REF:-op://SantaShield/Orders/password}"
+    ;;
+  *) echo "Signing mode must be local or 1password." >&2; exit 2 ;;
+esac
+port=${PORT:-$port}
+export SANTASHIELD_ANALYST="$mode" SANTASHIELD_VAULT="$vault"
+export SANTASHIELD_DB="${SANTASHIELD_DB:-.local/$mode-$vault.sqlite3}"
+uv sync --python 3.14 --frozen --quiet
+if [ "$mode" = xai ]; then
+  if [ -z "${XAI_API_KEY:-}" ] && [ ! -f .env ]; then
+    if [ ! -t 0 ]; then echo 'Start ./demo xai in Terminal or use a 1Password Environment.' >&2; exit 1; fi
+    printf 'Paste your dedicated xAI key here (hidden), then press Return: ' >&2
+    IFS= read -rs XAI_API_KEY
+    printf '\n' >&2
+    [ -n "$XAI_API_KEY" ] || { echo 'A key is required.' >&2; exit 1; }
+    export XAI_API_KEY
+  fi
+  if [ -z "${XAI_API_KEY:-}" ]; then export SANTASHIELD_READ_DOTENV=1; fi
+else
+  unset XAI_API_KEY
+fi
+printf 'SantaShield · %s · %s · http://127.0.0.1:%s\n' "$mode" "$vault" "$port"
+exec uv run --python 3.14 --frozen --no-sync uvicorn santashield.app:create_app --factory --host 127.0.0.1 --port "$port" --no-access-log

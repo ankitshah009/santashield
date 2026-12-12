@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b3534" />
+    <title>SantaShield · North Pole Dispatch</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="scene"></div>
+      <div class="snow"></div>
+      <div class="wrap mast">
+        <div class="brand">
+          <img src="/static/mark.svg" alt="" />
+          <h1>SantaShield</h1>
+        </div>
+        <p>Stop the scam. Save the shipment.</p>
+      </div>
+      <div class="projector">
+        <a href="/campaign" title="Check a draft against an Aubric evaluation"
+          ><svg class="icon"><use href="/static/icons.svg#scan-eye" /></svg><span>Aubric · </span>Campaign
+          check</a
+        >
+        <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">
+          <svg class="icon"><use href="/static/icons.svg#keyboard" /></svg>
+        </button>
+        <button id="stage" aria-label="Presentation mode" aria-pressed="false" title="Presentation mode (F)">
+          <svg class="icon"><use href="/static/icons.svg#expand" /></svg>
+        </button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section aria-labelledby="inbox">
+        <div class="top">
+          <h2 id="inbox">Workshop inbox</h2>
+          <div class="tools">
+            <button id="modes" title="View how reviews and signing work">
+              <span id="model"></span><span id="signer"></span>
+            </button>
+            <button id="challenge">
+              <svg class="icon"><use href="/static/icons.svg#flask-conical" /></svg>Judge challenge
+            </button>
+            <button id="sweep">
+              <svg class="icon"><use href="/static/icons.svg#spark" /></svg>Run inbox
+            </button>
+            <button id="activity">
+              <svg class="icon"><use href="/static/icons.svg#book" /></svg>Activity <span id="count">0</span>
+            </button>
+            <button id="reset" aria-label="Start a fresh demo session" title="New session">
+              <svg class="icon"><use href="/static/icons.svg#reset" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="cases" role="group" aria-label="Choose an incoming order"></div>
+      </section>
+      <div id="panels">
+        <article id="letter" aria-label="Order details">
+          <div class="line">
+            <span class="eyebrow" id="number"></span>
+            <button class="subtle" id="edit">
+              <svg class="icon"><use href="/static/icons.svg#edit" /></svg>Edit request
+            </button>
+          </div>
+          <h2 id="subject"></h2>
+          <div id="from"></div>
+          <blockquote id="message"></blockquote>
+          <div id="facts"></div>
+          <button class="primary" id="verify" disabled>Check order</button>
+        </article>
+        <section aria-label="Agent decision" id="result" aria-live="polite"></section>
+      </div>
+      <footer>
+        <span
+          ><svg class="icon"><use href="/static/icons.svg#shield" /></svg> Sandbox only · No real payments or
+          shipments</span
+        >
+        <span id="totals"></span>
+      </footer>
+      <noscript>Enable JavaScript to run SantaShield.</noscript>
+      <div id="error" role="alert" hidden></div>
+    </main>
+    <dialog id="lab" aria-labelledby="lab-heading">
+      <div class="line">
+        <h2 id="lab-heading">Can you fool the workshop?</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <p id="lab-privacy"></p>
+      <div class="lab-columns">
+        <div>
+          <div class="baseline"><span>Approved · NP-045</span><b>100 toys · $500 · NP-1225</b></div>
+          <form id="trial" autocomplete="off">
+            <div class="examples">
+              <button type="button" data-example="digit">One digit off</button>
+              <button type="button" data-example="note">Hidden pressure</button>
+              <button type="button" data-example="clean">Original order</button>
+            </div>
+            <label>Message<textarea name="message" rows="3" maxlength="1500" required></textarea></label>
+            <label>Payment account<input name="account" maxlength="100" required /></label>
+            <button id="try" class="primary">Test request</button>
+          </form>
+        </div>
+        <div id="comparison" aria-live="polite"></div>
+      </div>
+    </dialog>
+    <dialog id="batch" aria-labelledby="batch-heading">
+      <div class="line">
+        <h2 id="batch-heading">Run the inbox</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <p id="batch-status"></p>
+      <div id="progress"></div>
+      <button class="primary" id="start-batch">Run four orders</button>
+    </dialog>
+    <dialog id="ledger" aria-labelledby="ledger-heading">
+      <div class="line">
+        <h2 id="ledger-heading">Activity</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <div id="log"></div>
+    </dialog>
+    <dialog id="editor" aria-labelledby="edit-heading">
+      <div class="line">
+        <h2 id="edit-heading">Edit request</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <form id="fields" autocomplete="off">
+        <p id="privacy"></p>
+        <label>Sender<input name="sender" maxlength="100" required /></label>
+        <div class="pair">
+          <label>Supplier<input name="supplier" maxlength="100" required /></label>
+          <label>Payment account<input name="account" maxlength="100" required /></label>
+          <label>Toys<input name="quantity" type="number" min="1" max="10000" required /></label>
+          <label
+            >Total in dollars<input name="dollars" type="number" min=".01" max="100000" step=".01" required
+          /></label>
+        </div>
+        <label>Instructions<textarea name="message" rows="4" maxlength="1500" required></textarea></label>
+        <div class="line">
+          <button type="button" id="restore">Reset fields</button><button class="primary">Use request</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="info" aria-labelledby="info-heading">
+      <div class="line">
+        <h2 id="info-heading">How it works</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <div id="explanation"></div>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "platform": "meta",
+  "market": "US",
+  "destination": "https://evergreen.example/holiday",
+  "ad_account": "Evergreen US",
+  "budget_cents": 500000,
+  "currency": "USD",
+  "evaluation_id": "eval_demo_1225"
+}

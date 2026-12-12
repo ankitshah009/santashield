@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SantaShield · Campaign check</title>
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/campaign.css" />
+    <script defer src="/static/campaign.js"></script>
+  </head>
+  <body class="campaign">
+    <header>
+      <div class="wrap">
+        <a href="/" class="wordmark"><img alt="" src="/static/mark.svg" />SantaShield</a>
+        <a href="/" class="workshop">← Workshop inbox</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="titlebar">
+        <div>
+          <h1>Campaign check</h1>
+          <p>Make sure the ad going live is the one your team approved.</p>
+        </div>
+        <button id="reference" disabled>
+          <svg class="icon"><use href="/static/icons.svg#file-check" /></svg
+          ><span>Aubric <small id="source">Loading record</small></span
+          ><strong id="decision"></strong
+          ><svg class="icon"><use href="/static/icons.svg#chevron-right" /></svg>
+        </button>
+      </div>
+      <p id="alert" role="alert" hidden></p>
+      <div class="desk">
+        <section class="preview">
+          <div class="preview-title line">
+            <span class="eyebrow">Ad preview</span><span id="scope"></span>
+          </div>
+          <div id="frame">
+            <img id="creative" alt="Proposed campaign creative" /><span id="unavailable" hidden
+              >Preview unavailable</span
+            >
+          </div>
+          <div class="proofrow line">
+            <div><strong id="filename">creative.png</strong><small id="hash">Reading file…</small></div>
+            <label class="swap" for="file"
+              >Swap image<input type="file" id="file" accept="image/png,image/jpeg,image/webp"
+            /></label>
+          </div>
+          <p id="caption"></p>
+          <span id="ad-link"></span>
+        </section>
+        <section class="review">
+          <div id="editing">
+            <h2>Launch draft</h2>
+            <div id="presets" role="group" aria-label="Try a change">
+              <button data-preset="claim">New claim</button>
+              <button data-preset="url">URL swap</button>
+              <button data-preset="spend">10× spend</button>
+              <button data-preset="original">Approved draft</button>
+            </div>
+            <form id="draft" autocomplete="off">
+              <label>Ad copy<textarea id="adcopy" required maxlength="10000" rows="3"></textarea></label>
+              <div class="amount-row">
+                <label
+                  >Destination URL<input
+                    type="url"
+                    id="destination"
+                    placeholder="https://"
+                    required
+                    maxlength="2048"
+                /></label>
+                <label>Budget · USD<input type="number" id="budget" step=".01" min=".01" required /></label>
+              </div>
+              <div class="scope-row">
+                <label>Platform<input id="platform" maxlength="128" required /></label>
+                <label>Market<input id="market" maxlength="128" required /></label>
+                <label>Ad account<input id="ad_account" maxlength="128" required /></label>
+              </div>
+              <details id="instructions">
+                <summary>Add launch instructions</summary>
+                <label
+                  >Fictional notes only<textarea
+                    id="note"
+                    maxlength="1500"
+                    rows="2"
+                    placeholder="Launch exactly as approved"
+                  ></textarea>
+                </label>
+                <label class="send"
+                  ><input id="use-grok" type="checkbox" /><span id="note-help"
+                    >Review the note with Grok</span
+                  ></label
+                >
+              </details>
+              <button id="check" class="primary" disabled>
+                <svg class="icon"><use href="/static/icons.svg#scan-eye" /></svg>Check against approval<svg
+                  class="icon"
+                >
+                  <use href="/static/icons.svg#arrow" />
+                </svg>
+              </button>
+            </form>
+          </div>
+          <div id="verdict" hidden aria-live="polite"></div>
+        </section>
+      </div>
+      <footer>
+        <span
+          ><svg class="icon"><use href="/static/icons.svg#lock" /></svg>Review only · No publishing or ad
+          spend</span
+        ><span id="source-line"></span>
+      </footer>
+    </main>
+    <dialog id="record" aria-labelledby="record-title">
+      <div class="line">
+        <h2 id="record-title">Approval record</h2>
+        <button class="close" aria-label="Close">×</button>
+      </div>
+      <div id="record-body"></div>
+    </dialog>
+  </body>
+</html>

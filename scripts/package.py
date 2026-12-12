@@ -1,0 +1,120 @@
+"""Build the offline source distribution with an explicit, reviewed file list."""
+
+import re
+import stat
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+FILES = (
+    ".gitignore",
+    ".python-version",
+    "README.md",
+    "demo",
+    "docs/aubric.md",
+    "docs/event.md",
+    "docs/pitch.md",
+    "docs/submission.md",
+    "examples/campaign/clearance.json",
+    "examples/campaign/copy.txt",
+    "examples/campaign/creative.png",
+    "examples/campaign/launch.json",
+    "pyproject.toml",
+    "santashield/__init__.py",
+    "santashield/ad_signer.py",
+    "santashield/agent.py",
+    "santashield/app.py",
+    "santashield/aubric.py",
+    "santashield/campaign.py",
+    "santashield/clearance.py",
+    "santashield/inbox.py",
+    "santashield/models.py",
+    "santashield/policy.py",
+    "santashield/providers.py",
+    "santashield/static/app.js",
+    "santashield/static/campaign.css",
+    "santashield/static/campaign.html",
+    "santashield/static/campaign.js",
+    "santashield/static/dm-sans-LICENSE.txt",
+    "santashield/static/dm-sans.woff2",
+    "santashield/static/fraunces-LICENSE.txt",
+    "santashield/static/fraunces.woff2",
+    "santashield/static/icons.svg",
+    "santashield/static/index.html",
+    "santashield/static/lucide-LICENSE.txt",
+    "santashield/static/mark.svg",
+    "santashield/static/north.svg",
+    "santashield/static/style.css",
+    "santashield/static/vault.svg",
+    "santashield/verify.py",
+    "santashield/workshop.py",
+    "scripts/campaign_drill.py",
+    "scripts/capture.py",
+    "scripts/check_campaign.py",
+    "scripts/check_ui.py",
+    "scripts/doctor.py",
+    "scripts/evaluate.py",
+    "scripts/export_proof.py",
+    "scripts/judges.py",
+    "scripts/package.py",
+    "scripts/rehearse.py",
+    "scripts/screens.py",
+    "scripts/verify_launch.py",
+    "tests/test_ad_signer.py",
+    "tests/test_app.py",
+    "tests/test_aubric.py",
+    "tests/test_campaign.py",
+    "tests/test_clearance.py",
+    "tests/test_doctor.py",
+    "tests/test_evaluate.py",
+    "tests/test_inbox.py",
+    "tests/test_launch.py",
+    "tests/test_package.py",
+    "tests/test_policy.py",
+    "tests/test_providers.py",
+    "tests/test_verify.py",
+    "uv.lock",
+)
+
+# Fail without printing the match if a sponsor token or private key is pasted into source.
+SENSITIVE = re.compile(
+    rb"\b(?:xai-|ops_|opsv_|sk-)[A-Za-z0-9_.-]{24,}|-----BEGIN [ A-Z]*PRIVATE KEY-----"
+)
+
+
+def source(root: Path, name: str) -> bytes:
+    path = root
+    for part in Path(name).parts:
+        path /= part
+        if path.is_symlink():
+            raise ValueError(f"Refusing symlink: {name}")
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"Expected an unlinked regular file: {name}")
+    data = path.read_bytes()
+    if SENSITIVE.search(data):
+        raise ValueError(f"Possible credential in {name}")
+    return data
+
+
+def package(root: Path) -> Path:
+    out = root / "artifacts"
+    destination = out / "santashield-source.zip"
+    if root.is_symlink() or out.is_symlink() or destination.is_symlink():
+        raise ValueError("Refusing symlink in the output path")
+    out.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=out) as staging:
+        archive = Path(staging) / destination.name
+        with ZipFile(archive, "x") as bundle:
+            for name in FILES:
+                # ZipInfo defaults to a fixed epoch, independent of local mtimes.
+                entry = ZipInfo(f"santashield/{name}")
+                entry.create_system = 3
+                mode = 0o755 if name == "demo" else 0o644
+                entry.external_attr = (stat.S_IFREG | mode) << 16
+                bundle.writestr(entry, source(root, name), ZIP_DEFLATED, compresslevel=9)
+        return archive.replace(destination)
+
+
+if __name__ == "__main__":
+    print(package(Path(__file__).absolute().parents[1]))

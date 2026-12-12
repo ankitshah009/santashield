@@ -1,0 +1,16 @@
+{
+  "data": {
+    "evaluation_id": "eval_demo_1225",
+    "verdict": "pass"
+  },
+  "approval": {
+    "creative_sha256": "3a09d08b341877b7829b4c0f1654cdcf63c26d14637b9a73698ae5f0a7395957",
+    "copy_sha256": "9cf65e8465ac8706c7a76d0e8545dd552293d4c06b0dc97ad05e1d3a8fd394b1",
+    "platform": "meta",
+    "market": "US",
+    "destination": "https://evergreen.example/holiday",
+    "ad_account": "Evergreen US",
+    "budget_cents": 500000,
+    "currency": "USD"
+  }
+}
