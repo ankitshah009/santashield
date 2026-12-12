@@ -1,23 +1,21 @@
-# SantaShield
+# SantaShield by Aubric
 
-**Stop the scam. Save the shipment.**
+**Santa approved $5,000. The publisher saved $50,000. The signature still verifies. Would you launch it?**
 
-SantaShield has one job. It checks that the action about to be signed matches the version a team approved.
+SantaShield checks the action about to happen against the version a person approved. In Santa’s workshop, Grok flags a suspicious payment request. The agent catches the changed account, retrieves the trusted order and signs a release for a hundred toys.
 
-## The live demo
+The same problem follows those toys into a holiday ad. A sample Aubric review says Ship. A media buyer approves the exact image, copy, account, market, destination and spend. SantaShield reads the saved ad back from a simulated publisher and stops a $45,000 discrepancy. A judge can edit the campaign from another tab. Grok can suggest changes. Only an exact match can be activated.
 
-A blizzard grounds Santa’s sleigh. A message asks the workshop to redirect $500 for 100 toys. Can you spot the two changed characters?
+## The part to try live
 
-Grok flags suspicious wording and quotes the message. SantaShield catches a look-alike sender and a one-digit account change. The request stops before signing. Blocking it still leaves the toys stranded, so the agent retrieves the original order from the workshop ledger, checks it again and signs the release. Change a digit on a copy and the browser rejects the signature.
+Choose **Shared budget → Start race**. Four buying processes each request $2,000 against one signed $5,000 approval. Two get through. One worker exits after delivery, before the controller gets its receipt. The controller keeps the amount reserved. **Retry safely** retrieves the original receipt. **Revoke approval** blocks even $1 of the $1,000 left over.
 
-Try **Judge challenge → One digit off**. Keep the message ordinary. Even if Grok calls the text safe, the changed account still fails. The agent can also process the inbox, hold a $2,400 order for review and prevent duplicate releases within the session.
+Two SQLite stores independently enforce the budget. Short-lived Ed25519 tickets bind each placement to the approval and buyer. A replacement worker gets a fresh lease. The exchange deduplicates on the original request ID. Finance can verify a signed reconciliation offline.
 
-## Why it matters after Christmas
+In a separate local drill, 256 bids were each submitted twice. The exchange recorded 128 placements totaling $4,992 under the $5,000 cap. Crash recovery closed the $39 difference with zero duplicate placements. Run `uv run --python 3.14 python -m scripts.budget_drill` to reproduce it.
 
-A media buyer has a $5,000 holiday ad with a sample Aubric **Ship** recommendation. Someone adds “Guaranteed delivery by Christmas” after review. **Campaign check** holds the changed copy. Restore the approved draft, recheck and confirm to sign a manifest. An offline verifier checks the final image, copy and launch settings against that record using a trusted public key.
+## After the holidays
 
-## What runs
+An agency can check an actual export in its browser or check a [batch of campaigns](portfolio.md) in a release pipeline. The proposed [Aubric pilot](../preview/PLAYBOOK.md) measures review time, false alarms and changes the existing handoff missed.
 
-The workshop recording uses the live Grok API and a temporary local Ed25519 key. The optional 1Password CLI integration retrieves a signing secret after approval. Live vault verification is deferred. The campaign uses a fictional approval record. An optional read-only Aubric API lookup can recheck an existing verdict at review and signing. The media owner supplies the hashes and launch settings.
-
-The examples are fictional. No payment, shipment, ad publication or media spend occurs.
+The recording uses live xAI calls and local signing keys. Optional 1Password CLI signing requires a dedicated signing secret. The demo uses a sample Aubric evaluation. No connected ad account, live 1Password vault or live Aubric verdict was used. Money, goods, placements and savings are simulated.

@@ -1,11 +1,11 @@
 # Santa’s Agenthon · December 12, 2026 · San Francisco
 
-**First priority at the venue** — Ask an organizer for the submission link and cutoff. The [event listing](https://luma.com/1password-hra2) gives a 7 PM Pacific finish but no project deadline. The [organizer Slack channel](https://1password-devs.slack.com/archives/C0CS333PKGR) may have newer instructions. Its messages were unavailable during this check.
+**Video limit** — 90 seconds. The prepared YouTube cut runs 88 seconds. The [event listing](https://luma.com/1password-hra2) gives a 7 PM Pacific finish. Confirm the submission link and cutoff with an organizer.
 
 ## Ask in person
 
 1. “Where do I register my team and submit SantaShield? Can I scan the QR code now? When do submissions close in Pacific time?”
-2. “What do judges need to open before shortlisting us? Is a local live demo sufficient, or do you need a public repo, hosted URL, or video?”
+2. “Beyond the YouTube link, do judges need a public repo or hosted URL?”
 3. “Which prizes require specific 1Password or Grok Bot features? Does the xAI API used in your starter count? What proof should I show?”
 4. “What is the scoring rubric, how long is the demo, and when and where should finalists be ready?”
 5. “Are there separate project rules for licensing, AI-assisted development, or code sharing?”
@@ -18,4 +18,4 @@
 
 ## Demo recommendation
 
-Show the blocked diversion and zero signing requests. Restore the trusted order, run the same checks again, and point to the signed sandbox receipt. Label the providers actually used. Keep the submission confirmation and be ready to repeat the demo without venue Wi-Fi.
+Start with the [publisher challenge](../preview/PLAYBOOK.md) and let the judge change the ad. Show the $5,000 shared limit, the missing receipt and the recovery. For a workshop-only slot, use the [toy order pitch](pitch.md). Label the providers actually used. Keep the submission confirmation and be ready to repeat the demo without venue Wi-Fi.

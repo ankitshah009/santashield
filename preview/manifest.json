@@ -1,0 +1,18 @@
+{
+  "payload": {
+    "kind": "ad-clearance-v1",
+    "creative_sha256": "3a09d08b341877b7829b4c0f1654cdcf63c26d14637b9a73698ae5f0a7395957",
+    "platform": "meta",
+    "market": "US",
+    "destination": "https://evergreen.example/holiday",
+    "ad_account": "Evergreen US",
+    "budget_cents": 500000,
+    "currency": "USD",
+    "evaluation_id": "eval_demo_1225",
+    "verdict": "pass",
+    "copy_sha256": "9cf65e8465ac8706c7a76d0e8545dd552293d4c06b0dc97ad05e1d3a8fd394b1",
+    "signed_at": "2026-12-12T21:40:58.685+00:00"
+  },
+  "signature": "b69314d1ea5d4dc6495e51d895e7231d02d9182cf215caaf5554f89a595e74df2c3b4a0c64624a0fb7f547100a5ddd5f0f12f93ec82aa6376bb11f577409f80c",
+  "public_key": "e4436109fee15ff71771ff80c54fc5d6986dbed3b5fc8346800759d9860ca3cf"
+}

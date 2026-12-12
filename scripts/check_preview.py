@@ -1,0 +1,192 @@
+"""Exercise the local publisher in two tabs and independently check its downloaded proof."""
+
+import json
+import os
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+from playwright.sync_api import BrowserContext, Error, Page, Route, expect, sync_playwright
+
+if not __package__:  # Also support python scripts/check_preview.py.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from preview.proof import verify
+from santashield.verify import _unique
+
+URL = "http://127.0.0.1:8131"
+OUT = Path(__file__).resolve().parents[1] / "artifacts" / "publisher"
+SIZES = ((390, 844), (1280, 720), (1440, 900), (1920, 1080))
+READS = {"/", "/config", "/creative"}
+WRITES = {"/api/start", "/api/read", "/api/sync", "/api/act", "/api/proof"}
+
+
+def offline_keys() -> dict[str, str]:
+    config = (
+        httpx.get(f"{URL}/config", trust_env=False, follow_redirects=False)
+        .raise_for_status()
+        .json()
+    )
+    if not isinstance(config, dict) or config.get("grok") is not False:
+        raise RuntimeError("Use the offline preview on port 8131 with Grok disabled.")
+    keys = {"public_key": config.get("witness_key"), "approval_key": config.get("approval_key")}
+    if not all(isinstance(k, str) and re.fullmatch("[a-f0-9]{64}", k) for k in keys.values()):
+        raise RuntimeError("Missing local witness or approval key.")
+    return keys
+
+
+def restrict(context: BrowserContext, errors: list[str]) -> None:
+    def local(route: Route) -> None:
+        request = route.request
+        path = urlsplit(request.url).path
+        allowed = (
+            request.method == "GET"
+            and (path in READS or path.startswith(("/web/", "/static/")))
+            or request.method == "POST"
+            and path in WRITES
+        )
+        if request.url.startswith(f"{URL}/") and allowed:
+            route.continue_()
+        else:
+            errors.append("Blocked a request outside the offline publisher flow")
+            route.abort()
+
+    context.route("**/*", local)
+    context.on("page", lambda page: page.on("pageerror", lambda error: errors.append(str(error))))
+    context.on(
+        "response",
+        lambda response: (
+            errors.append(f"HTTP {response.status} at {urlsplit(response.url).path}")
+            if response.status >= 400
+            else None
+        ),
+    )
+    context.on(
+        "requestfailed",
+        lambda request: (
+            errors.append(f"Failed request to {urlsplit(request.url).path}")
+            if request.url != f"{URL}/api/sync"
+            else None
+        ),
+    )
+
+
+def layout(page: Page, label: str, errors: list[str]) -> None:
+    page.evaluate("document.fonts.ready")
+    overflow = page.evaluate(
+        """() => Math.max(...[document.documentElement, ...document.querySelectorAll('dialog[open]')]
+              .map(el => el.scrollWidth - el.clientWidth))"""
+    )
+    if overflow > 1:
+        errors.append(f"{label} has {overflow}px horizontal overflow")
+
+
+def exercise(
+    context: BrowserContext, folder: Path, keys: dict[str, str], errors: list[str]
+) -> None:
+    page = context.new_page()
+
+    def shot(label: str, selector: str) -> None:
+        page.locator(selector).wait_for()
+        page.mouse.move(2, 2)
+        layout(page, label, errors)
+        page.screenshot(
+            path=folder / f"{label}.png",
+            full_page=label not in {"proof", "tamper"},
+            animations="disabled",
+            caret="hide",
+        )
+
+    page.goto(URL)
+    shot("initial", "body[data-state=paused]")
+    expect(page.locator("#compare")).to_contain_text("$50,000")
+    page.locator("#primary").click()
+    shot("ready", "body[data-state=ready]")
+    page.locator("#primary").click()
+    shot("active", "body[data-state=active]")
+    expect(page.locator("#count")).to_have_text("3")
+
+    href = page.locator("#other").evaluate("link => link.href")
+    if not re.fullmatch(re.escape(URL) + r"/#judge=[a-f0-9]{32}", href):
+        raise RuntimeError("Expected the local publisher link for the active session.")
+    publisher = context.new_page()
+    publisher.goto(href)
+    publisher.locator("#budget-input").fill("7299.13")
+    expect(publisher.locator("#ask")).to_be_hidden()
+    layout(publisher, "publisher form", errors)
+    publisher.locator("#apply").click()
+    # Never reload the review tab. The revision must arrive through the app's sync path.
+    page.locator("body[data-state=paused]").wait_for()
+    expect(page.locator("#compare")).to_contain_text("$7,299.13")
+    expect(page.locator("#count")).to_have_text("4")
+    page.bring_to_front()
+    shot("changed", "body[data-state=paused]")
+
+    page.locator("#proof").click()
+    shot("proof", "#integrity[data-valid=yes]")
+    page.locator("#mutate").click()
+    shot("tamper", "#integrity[data-valid=no]")
+    page.locator("#mutate").click()
+    page.locator("#integrity[data-valid=yes]").wait_for()
+    with page.expect_download() as saved:
+        page.locator("#download-proof").click()
+    download = saved.value.path()
+    bundle = json.loads(download.read_bytes(), object_pairs_hook=_unique)
+    if not verify(bundle, **keys):
+        raise RuntimeError("The downloaded proof failed independent verification.")
+    payload = bundle["payload"]
+    if (
+        payload["status"] != "paused"
+        or payload["revision"] != 4
+        or payload["changes"]
+        != [{"field": "budget_cents", "approved": 500_000, "current": 729_913}]
+        or [item["event"]["action"] for item in bundle["events"]]
+        != ["start", "restore", "activate", "edit"]
+    ):
+        raise RuntimeError("Proof does not describe this four-step budget change.")
+
+
+def run(size: tuple[int, int], keys: dict[str, str]) -> str:
+    width, height = size
+    label = f"{width}x{height}"
+    folder = OUT / label
+    errors = []
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                channel="chrome" if Path("/Applications/Google Chrome.app").exists() else None
+            )
+            try:
+                context = browser.new_context(
+                    viewport={"width": width, "height": height},
+                    service_workers="block",
+                    reduced_motion="reduce",
+                    accept_downloads=True,
+                )
+                restrict(context, errors)
+                exercise(context, folder, keys, errors)
+            finally:
+                browser.close()
+    except (Error, AssertionError, RuntimeError, OSError, ValueError, KeyError) as exc:
+        errors.append(str(exc))
+    if errors:
+        # Browser diagnostics can include a session-bearing fragment.
+        return f"FAIL {label}\n" + re.sub("[0-9a-f]{32}", "[redacted]", "\n".join(errors))
+    return f"PASS {label} · two-tab pause, tamper, restore and downloaded proof"
+
+
+def main() -> int:
+    keys = offline_keys()
+    with ThreadPoolExecutor(max_workers=os.process_cpu_count() or 1) as pool:
+        jobs = [pool.submit(run, size, keys) for size in SIZES]
+        reports = [job.result() for job in jobs]
+    print("\n".join(reports))
+    return int(any(report.startswith("FAIL") for report in reports))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

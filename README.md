@@ -1,85 +1,73 @@
-# SantaShield
+# SantaShield by Aubric
 
-**One agent. One job. Sign only the version the team approved.**
+**Evergreen Toys approved a $5,000 holiday ad. The publisher saved $50,000. The original signature still verifies.**
 
-Someone posing as Santa wants to reroute $500 for 100 toys. SantaShield catches the changed account, retrieves the original order and signs a sandbox release. The same check protects a media buyer when someone adds a promise to an ad after review.
+SantaShield reads the saved ad back from a simulated publisher and pauses the launch if it differs from the signed approval.
 
-[Stage script](docs/pitch.md) · [Aubric buyer pilot](docs/aubric.md) · [Submission](docs/submission.md) · [Event notes](docs/event.md)
+[Demo playbook and buyer pilot](preview/PLAYBOOK.md) · [Campaign approval guide](docs/aubric.md) · [Batch checks](docs/portfolio.md) · [Workshop pitch](docs/pitch.md)
 
-## Start the demo
+![SantaShield catches a tenfold increase in the approved holiday budget](docs/preview.jpg)
 
-Install [uv](https://docs.astral.sh/uv/), run `./demo` from the project root and open the [Workshop inbox](http://127.0.0.1:8125) in Chrome. The launcher uses Python 3.14 and the frozen lockfile. After initial setup, the default demo runs offline.
+## Run the publisher demo
 
-| Start command | Port | Workshop reviewer | Signing key |
-| --- | --- | --- | --- |
-| `./demo` | 8125 | Local rules | Temporary Ed25519 key |
-| `./demo grok-cli` | 8126 | Signed-in Grok CLI | Temporary key |
-| `./demo xai` | 8127 | Grok API | Temporary key |
-| `PORT=8128 ./demo xai 1password` | 8128 | Grok API | Derived from a dedicated 1Password secret |
+Install [uv](https://docs.astral.sh/uv/). From the project root, run `./preview/run` and open [SantaShield](http://127.0.0.1:8130) in a recent Chrome browser. The launcher uses Python 3.14 and the frozen lockfile. After setup, the default demo runs offline.
 
-The recorded Grok demo uses a local key. Live 1Password and Aubric API access remain unverified.
+1. **Review the launch** shows the extra zero. Choose **Restore approved ad**, then **Activate in simulator**. Restoration alone leaves the ad inactive.
+2. Choose **Open publisher**. In the second tab, change the budget or copy and save. The first tab shows the pause. Try **Verify proof → Change one digit** to see the browser reject altered history.
+3. **Shared budget → Start race** runs four processes requesting $2,000 each. Two fit. One worker crashes after the exchange records delivery. **Retry safely** recovers its receipt. The exchange still shows two receipts totaling $4,000. **Revoke approval** tests a $1 request against the remaining $1,000.
 
-## Give the one-minute demo
+For optional live drafting, restart with `./preview/run xai` and supply `XAI_API_KEY` through the environment or the ignored project `.env`. **Try a publisher edit → Draft an edit with Grok → Send to Grok & draft** sends the fictional instruction, sample copy and budget to xAI and consumes credits. A person chooses whether to save the draft.
 
-1. **Santa’s reroute → Verify order** reveals a look-alike sender and a changed account digit. Point to **0 signing requests**.
-2. **Rescue original order** discards the message, rechecks the trusted order and signs once. **Receipt** downloads the JSON.
-3. **Change one digit** breaks the signature on a copy. **Restore digit** verifies the original. **Check for duplicate** reuses the receipt.
-4. Open **Judge challenge → One digit off**. Let a judge change only the account. A safe message cannot override the ledger.
+## Check a real export
 
-In the workshop, press **F** for presentation mode. **Space** advances through verification, rescue, changing a digit and restoring it. Wait for each result. **1–4** select orders, **J** opens Judge challenge, **A** opens Activity, **R** starts a fresh session and **?** shows shortcuts.
+Choose **Check my files**. To practice, download and unzip the [sample](http://127.0.0.1:8130/example.zip), choose **Use sample key**, select the four files and click **Verify on device**. Add one character to `copy.txt` and check again.
 
-Press **R**, then **Run inbox → Run four orders**. The agent checks four presets concurrently, rescues eligible originals and holds the $2,400 rush order. Expect 300 toys released offline and zero more on a repeat in that session.
+For an agency handoff, get the reviewer’s Ed25519 public key through an independent channel. Pair the signed `manifest.json` with the buyer’s actual creative, UTF-8 copy and [seven launch settings](examples/campaign/launch.json). The browser checks the selected files locally. A match covers those bytes and settings at review time. It cannot detect a later platform edit.
 
-## Show the business handoff
+For an agency handling multiple launches, the [portfolio command](docs/portfolio.md) checks a directory of exports, flags repeated clearances or evaluation IDs and emits a redacted JSON report for CI. The optional shared SQLite registry claims every approval in a batch together or none at all. Only a new `claimed` result permits a new handoff. A `replayed` result means the same batch was already claimed.
 
-Open [Campaign check](http://127.0.0.1:8125/campaign). **New claim** adds “Guaranteed delivery by Christmas” to a $5,000 ad after a fictional **Ship** recommendation. Choose **Check against approval → Restore & recheck → Confirm & sign → Download manifest**. The [Aubric pilot guide](docs/aubric.md) shows how the buyer verifies the final files and settings.
+## How the checks work
 
-The synthetic drill matched **10/10 expected outcomes**. Both unchanged exports passed. All eight altered exports were blocked. The drill measures no real savings.
-
-## Optional providers
-
-- **[Grok API](https://docs.grok.com/developers/model-capabilities/text/structured-outputs)** reviews the fictional message and returns a risk assessment with a direct quote. The launcher accepts `XAI_API_KEY` from the environment, the ignored project `.env` or a hidden prompt if the file is absent. `XAI_MODEL` defaults to `grok-4.7`. Live calls consume credits.
-- **[Grok CLI](https://docs.grok.com/build/cli/headless-scripting)** runs one restricted turn in a temporary directory. Global settings and session retention may apply.
-- **[1Password CLI](https://www.1password.dev/cli/reference/commands/read)** needs an integrated desktop account or a scoped service account. Store a new random 48-character signing secret at `op://SantaShield/Orders/password` or override `SANTASHIELD_OP_REF`. Only an approved new order or confirmed campaign triggers a read. The app derives a key in memory and signs locally. Restart after key rotation.
-
-For [1Password Environments](https://www.1password.dev/cli/reference/commands/run), inject only `XAI_API_KEY` and leave `SANTASHIELD_OP_REF` unset in the parent shell to avoid reading it early.
-
-```bash
-op run --environment YOUR_ENVIRONMENT_ID -- env PORT=8128 ./demo xai 1password
+```mermaid
+flowchart LR
+    A[Signed approval] --> B[Compare nine saved fields]
+    P[Simulated publisher] --> B
+    B --> C[Pause or ask for activation]
+    B --> D[Signed history]
+    A --> E[Shared budget ledger]
+    W[Four buying processes] --> E
+    E -->|Signed tickets| F[Simulated exchange]
+    F -->|Receipts| E
+    E --> R[Reconcile each order]
+    F --> R
+    R -->|Revoked and balanced| S[Optional 1Password closeout]
 ```
+
+The [publisher](preview/engine.py) reads SQLite state before activation and rejects stale revisions. A separate [witness](preview/proof.py) signs the snapshot and a hash of the ordered history. A valid proof can document a paused launch.
+
+Each budget race has its own pool. The [ledger](preview/ledger.py) reserves integer cents in SQLite write transactions. A worker’s lease can expire while the reservation stays held. The [exchange](preview/exchange.py) checks the signed ticket and budget independently, then returns the original receipt on a matching retry.
+
+**Export audit** captures the buyer ledger, exchange receipts and each difference under a separate audit signature. With `./preview/run xai 1password`, **Seal with 1Password** becomes available after revocation. Only a verified, balanced closeout can request the dedicated finance key. See the [setup and offline verification steps](preview/PLAYBOOK.md#finance-closeout).
+
+## Create an approval or try the workshop
+
+Run `./demo` for [Campaign check](http://127.0.0.1:8125/campaign). Try **New claim → Check against approval → Restore & recheck → Confirm & sign → Download manifest**. The [buyer guide](docs/aubric.md) covers reviewer-controlled files, offline verification and optional Aubric lookup.
+
+The [Workshop inbox](http://127.0.0.1:8125) applies the same idea to a fictional $500 toy order. Verify the reroute, rescue the original and change a digit on the receipt. The workshop also supports `./demo grok-cli`, `./demo xai` and `./demo xai 1password`. The last mode derives a local signing key from a dedicated 1Password secret at `op://SantaShield/Orders/password` or `SANTASHIELD_OP_REF`. Live 1Password and Aubric access remain unverified.
 
 ## Reproduce the checks
 
 ```bash
 uv sync --python 3.14 --frozen
-uv run --python 3.14 --offline --frozen --no-sync python -B -m scripts.doctor
 uv run --python 3.14 pytest -n auto -q
-uv run --python 3.14 ruff check santashield tests scripts
-uv run --python 3.14 python -m scripts.evaluate
+uv run --python 3.14 ruff check preview santashield scripts tests
+uv run --python 3.14 python -m scripts.preview_drill
 uv run --python 3.14 python -m scripts.campaign_drill
-uv run --python 3.14 scripts/package.py
+uv run --python 3.14 python -m scripts.budget_drill
 ```
 
-The doctor checks configuration without testing credentials. The drills write reports under `artifacts/`. With `./demo` on port 8125, use Chrome on macOS or install Chromium with `uv run --python 3.14 playwright install chromium`.
+The drills write synthetic reports under `artifacts/`. For browser checks, use Chrome on macOS or install Chromium with `uv run --python 3.14 playwright install chromium`. Start `PORT=8131 ./preview/run`. In another terminal run `uv run --python 3.14 python -m scripts.check_preview` for two-tab enforcement and `uv run --python 3.14 python -m scripts.check_tools` for file checks, crash recovery and audit downloads.
 
-```bash
-uv run --python 3.14 scripts/check_ui.py
-uv run --python 3.14 scripts/check_campaign.py
-uv run --python 3.14 scripts/capture.py --inbox --out artifacts/inbox-demo
-uv run --python 3.14 scripts/capture.py --campaign --out artifacts/campaign-demo
-```
+**Scope.** Keep both servers on loopback. The demo trusts the local machine, clock and sample keys. Publisher sessions and the witness key reset on restart. The budget exercise uses separate on-disk records. The sample Aubric verdict is fictional. No ad network, real media spend, payment or shipment is involved.
 
-Run `uv run --python 3.14 scripts/rehearse.py --live` for two live messages on port 8127. To check a downloaded receipt, supply an independently trusted key.
-
-```bash
-uv run --python 3.14 python -m santashield.verify NP-042-receipt.json --public-key "$TRUSTED_PUBLIC_KEY"
-uv run --python 3.14 python -m scripts.export_proof NP-042-receipt.json
-```
-
-The exported HTML checks integrity offline with the bundled key. Share synthetic receipts only.
-
-## Scope
-
-Keep the server on loopback. It lacks public authentication and tenant isolation. The workshop compares fictional sender strings and enforces a $1,000 limit. SQLite records checks and signing attempts. Duplicate protection resets on reload. No payments, shipments or ad launches occur.
-
-Bundled fonts and icons include their [DM Sans](santashield/static/dm-sans-LICENSE.txt), [Fraunces](santashield/static/fraunces-LICENSE.txt) and [Lucide](santashield/static/lucide-LICENSE.txt) licenses.
+Bundled licenses cover [DM Sans](santashield/static/dm-sans-LICENSE.txt), [Fraunces](santashield/static/fraunces-LICENSE.txt) and [Lucide](santashield/static/lucide-LICENSE.txt).

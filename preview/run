@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+case "${1:-local}" in
+  local) export PREVIEW_GROK=0; unset XAI_API_KEY ;;
+  xai) export PREVIEW_GROK=1 ;;
+  *) printf '%s\n' 'Usage: ./preview/run [local|xai] [local|1password]' >&2; exit 2 ;;
+esac
+case "${2:-local}" in
+  local) export PREVIEW_SEAL=0 ;;
+  1password)
+    command -v op >/dev/null || { echo "Install 1Password CLI first." >&2; exit 1; }
+    export PREVIEW_SEAL=1 SANTASHIELD_VAULT=1password
+    export SANTASHIELD_OP_REF="${SANTASHIELD_OP_REF:-op://SantaShield/Closeout/password}"
+    ;;
+  *) echo "Signing mode must be local or 1password." >&2; exit 2 ;;
+esac
+exec uv run --python 3.14 --frozen uvicorn preview.app:create_app --factory --host 127.0.0.1 --port "${PORT:-8130}" --no-access-log

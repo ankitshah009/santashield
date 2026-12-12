@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b3534" />
+    <title>The $45,000 typo · SantaShield by Aubric</title>
+    <meta
+      name="description"
+      content="Catch a holiday ad mix-up after approval. Restore the right budget and check your own campaign files on your device."
+    />
+    <link rel="icon" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/web/desk.css" />
+    <link rel="stylesheet" href="/web/race.css" />
+    <script defer src="/web/verify.js"></script>
+    <script defer src="/web/files.js"></script>
+    <script defer src="/web/desk.js"></script>
+    <script defer src="/web/race.js"></script>
+  </head>
+  <body>
+    <header>
+      <canvas id="snowfall" aria-hidden="true"></canvas>
+      <div class="wrap bar">
+        <div class="brand"><img src="/static/mark.svg" alt="" />SantaShield<span>by Aubric</span></div>
+        <nav>
+          <button id="about">How it works</button><span id="connection" role="status">Connecting</span>
+          <a id="other" href="#" rel="noopener" target="_blank" hidden
+            >Open publisher <i data-icon="expand"></i
+          ></a>
+          <button id="restart" aria-label="Reset demo" title="Reset demo"><i data-icon="reset"></i></button>
+        </nav>
+      </div>
+      <section class="wrap hero" aria-label="A holiday launch challenge">
+        <p class="edition"><i data-icon="gift"></i> Santa’s workshop <b>·</b> Interactive demo</p>
+        <h1>One extra zero.<br /><em>$45,000</em> at stake.</h1>
+        <p class="story">
+          Evergreen Toys approved a $5,000 holiday ad. The publisher saved $50,000. The signature is still
+          valid.
+        </p>
+        <div class="hero-cta">
+          <button id="visit">Review the launch <i data-icon="arrow"></i></button>
+          <button id="own"><i data-icon="file-check"></i>Check my files</button>
+        </div>
+      </section>
+    </header>
+    <main class="wrap" id="desk">
+      <p id="message" role="alert" hidden></p>
+      <div class="head">
+        <div>
+          <div class="eyebrow" id="context">Evergreen Toys <b>/</b> Meta US</div>
+          <h2 id="title">Holiday toy campaign</h2>
+        </div>
+        <div class="tools" id="controls" hidden>
+          <button id="history" class="light">
+            <i data-icon="scroll-text"></i>History <span id="count"></span>
+          </button>
+          <button id="proof" class="light"><i data-icon="fingerprint"></i>Verify proof</button>
+          <button id="race" class="light"><i data-icon="route"></i>Shared budget</button>
+        </div>
+      </div>
+      <div id="loading" role="status">Checking the signed approval…</div>
+      <div class="layout" id="review" hidden>
+        <section class="card ad">
+          <div class="ad-head">
+            <h2>Publisher preview</h2>
+            <span id="revision" class="pill"></span>
+          </div>
+          <img id="creative" alt="Red toy truck carrying a Christmas tree in fresh snow" src="/creative" />
+          <p id="copy"></p>
+          <div class="linkline"><span id="url"></span></div>
+        </section>
+        <section class="card outcome" aria-labelledby="result">
+          <div class="statusbar">
+            <span>Launch decision</span
+            ><button id="signature"><i data-icon="badge-check"></i>Signature valid</button>
+          </div>
+          <div id="details" aria-live="polite" aria-atomic="true">
+            <h2 id="result"></h2>
+            <p id="summary"></p>
+            <div id="compare"></div>
+          </div>
+          <div id="checks" aria-label="Signed fields"></div>
+          <button id="scope">
+            <span><i data-icon="list-checks"></i><span id="score"></span></span>
+            <span>Compare all<i data-icon="chevron-right"></i></span>
+          </button>
+          <div class="actions">
+            <button id="primary" class="main-action"></button>
+            <button id="edit" class="outline"><i data-icon="edit"></i>Edit publisher</button>
+          </div>
+        </section>
+        <section class="activity card" aria-label="Most recent check">
+          <div class="event-icon"><i data-icon="scan-eye"></i></div>
+          <div>
+            <p id="linehead"></p>
+            <p id="last"></p>
+          </div>
+          <button id="trail">View history<i data-icon="arrow"></i></button>
+        </section>
+      </div>
+      <div id="judge" hidden>
+        <section class="card" id="judge-card"></section>
+        <div id="live-note" aria-live="polite"></div>
+      </div>
+      <section class="handoff" aria-labelledby="handoff-title">
+        <div class="event-icon"><i data-icon="lock-keyhole"></i></div>
+        <div>
+          <h2 id="handoff-title">Check your own campaign</h2>
+          <p>Compare the actual export with a signed approval. Your files stay on this device.</p>
+        </div>
+        <button id="open-files" class="light">Check files<i data-icon="arrow"></i></button>
+      </section>
+      <footer>
+        <span><i data-icon="flask-conical"></i>Publisher simulator · No real ads or spend</span
+        ><span>Sample Aubric evaluation · Local signing keys</span>
+      </footer>
+    </main>
+
+    <dialog id="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title"></h2>
+        <button class="x" type="button" aria-label="Close"><i data-icon="cross"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+    <dialog id="files" aria-labelledby="files-title">
+      <div class="sheet-head">
+        <h2 id="files-title">Check a campaign export</h2>
+        <button class="x" type="button" aria-label="Close"><i data-icon="cross"></i></button>
+      </div>
+      <form id="local-check">
+        <p>Check a SantaShield approval against your final ad in this browser. No files leave your device.</p>
+        <div class="sample">
+          <a download href="/example.zip"><i data-icon="down"></i>Download sample ZIP</a
+          ><button id="sample-key" type="button">Use sample key</button>
+        </div>
+        <label
+          >Trusted approval key
+          <input
+            id="trusted-key"
+            type="text"
+            placeholder="64 hexadecimal characters"
+            autocomplete="off"
+            spellcheck="false"
+            pattern="[0-9a-fA-F]{64}"
+            required
+        /></label>
+        <small
+          >Get the public key separately from your reviewer. The sample key is for the fictional campaign
+          only.</small
+        >
+        <div class="uploads">
+          <label>Signed manifest · JSON<input id="manifest-file" type="file" required /></label>
+          <label>Launch settings · JSON<input id="settings-file" type="file" required /></label>
+          <label>Final creative<input id="creative-file" type="file" required /></label>
+          <label>Final copy · UTF-8<input id="copy-file" type="file" required /></label>
+        </div>
+        <details>
+          <summary>Which files do I need?</summary>
+          <small
+            >Unzip the sample and select all four files to try it. For a real check, supply a signed
+            ad-clearance-v1 manifest and your final files. The settings JSON needs exactly platform, market,
+            ad_account, destination, evaluation_id, currency and budget_cents. A match only covers the files
+            you select.</small
+          >
+        </details>
+        <div id="match-result" role="status" hidden></div>
+        <button class="main-action" id="verify-files"><i data-icon="scan-eye"></i>Verify on device</button>
+      </form>
+    </dialog>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <div class="sheet-head">
+        <h2 id="editor-title">Edit publisher</h2>
+        <button class="x" type="button" aria-label="Close"><i data-icon="cross"></i></button>
+      </div>
+      <div id="slot"></div>
+    </dialog>
+    <template id="form">
+      <form id="form-edit" autocomplete="off">
+        <div class="editor-caption">
+          <span>Fictional ad · <b id="editing-revision"></b></span
+          ><a href="#" rel="noopener" id="separate" target="_blank">Second tab <i data-icon="expand"></i></a>
+        </div>
+        <div class="presets" role="group" aria-label="Try a publisher change">
+          <button type="button" data-example="spend">$50,000 budget</button>
+          <button type="button" data-example="promise">New promise</button>
+          <button type="button" data-example="swap">Swap URL</button>
+        </div>
+        <details id="ask" hidden>
+          <summary><i data-icon="sparkles"></i>Draft an edit with Grok</summary>
+          <label for="note">Fictional request</label>
+          <textarea id="note" maxlength="500" rows="2">
+Set the budget to $7,299 and promise free delivery by Christmas.</textarea>
+          <small
+            >Grok receives your request and the sample copy and budget. Suggestions use xAI credits.</small
+          >
+          <button type="button" id="draft" class="light">Send to Grok &amp; draft</button>
+        </details>
+        <p id="notice" role="status" hidden></p>
+        <div class="input-row">
+          <label
+            >Budget · USD<input type="number" required min="0.01" max="1000000" step="0.01" id="budget-input"
+          /></label>
+          <label>Market<input required maxlength="128" id="market-input" /></label>
+          <label>Ad account<input required maxlength="128" id="account-input" /></label>
+        </div>
+        <label>Ad copy<textarea id="text-input" rows="3" maxlength="500" required></textarea></label>
+        <label
+          >Destination URL<input type="url" required pattern="https://.+" maxlength="2048" id="url-input"
+        /></label>
+        <p id="form-error" role="alert" hidden></p>
+        <div class="buttons">
+          <button type="button" id="reload" class="light">Reload draft</button
+          ><button class="main-action" id="apply">Save to simulator<i data-icon="arrow"></i></button>
+        </div>
+      </form>
+    </template>
+    <noscript>Enable JavaScript to run this local simulation.</noscript>
+  </body>
+</html>
