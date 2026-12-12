@@ -200,54 +200,64 @@ const sample = {
   sealing: false,
 } as const
 
-export function LoginControls({ desktop }: { desktop: boolean }) {
+export function CampaignDemo({ desktop }: { desktop: boolean }) {
   const { pending, error, enter } = useSignIn()
-  const [files, setFiles] = useState(false)
   return (
-    <div className={styles.entry}>
-      <Link
-        className={styles.try}
-        id="open-budgets"
-        href={desktop ? 'https://santashield.vercel.app/workspace' : '/workspace'}
-        prefetch={false}
-      >
-        Open workspace <ArrowRight aria-hidden />
-      </Link>
+    <>
       <button
         type="button"
         id="try-campaign"
-        className={styles.secondary}
+        className={desktop ? styles.secondary : styles.adDemo}
         disabled={!!pending}
         onClick={() => {
           if (desktop) window.location.hash = 'launch'
           else void enter('reviewer')
         }}
       >
+        {pending ? 'Opening…' : 'Try the demo'}
         {pending ? (
-          <>
-            Opening campaign
-            <LoaderCircle className="spin" />
-          </>
+          <LoaderCircle className="spin" aria-hidden />
         ) : (
-          <>Try the demo</>
+          !desktop && <ArrowRight aria-hidden />
         )}
-      </button>
-      <button
-        type="button"
-        id="check-export"
-        className={styles.fileLink}
-        aria-haspopup="dialog"
-        disabled={!!pending}
-        onClick={() => setFiles(true)}
-      >
-        <FileCheck2 aria-hidden />
-        Check my files against signed creative approval
       </button>
       {error && (
         <p role="alert" id="review-error" className={styles.error}>
           {error}
         </p>
       )}
+    </>
+  )
+}
+
+export function LoginControls({ desktop }: { desktop: boolean }) {
+  const [files, setFiles] = useState(false)
+  return (
+    <div className={styles.entry}>
+      {!desktop && (
+        <Link className={styles.try} id="try-scenario" href="/scenario" prefetch={false}>
+          Test the $5,000 limit <ArrowRight aria-hidden />
+        </Link>
+      )}
+      <Link
+        className={desktop ? styles.try : styles.secondary}
+        id="open-budgets"
+        href={desktop ? 'https://santashield.vercel.app/workspace' : '/workspace'}
+        prefetch={false}
+      >
+        Open workspace {desktop && <ArrowRight aria-hidden />}
+      </Link>
+      {desktop && <CampaignDemo desktop />}
+      <button
+        type="button"
+        id="check-export"
+        className={styles.fileLink}
+        aria-haspopup="dialog"
+        onClick={() => setFiles(true)}
+      >
+        <FileCheck2 aria-hidden />
+        Check my files with a signed Aubric approval
+      </button>
       {files && <Files config={sample} open onClose={() => setFiles(false)} />}
     </div>
   )

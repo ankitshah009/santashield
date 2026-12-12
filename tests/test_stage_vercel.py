@@ -38,7 +38,10 @@ def test_staging_only_selected_sources_and_verified_public_fixtures(project):
         "site/.npmrc",
         "site/.vercel/project.json",
         "site/register/users.bin",
+        "site/app/verify/previous.json",
         "site/app/workspace/client.csv",
+        "site/app/workspace/release-record.json",
+        "site/lib/release-signing.key",
         "site/tests/fixture.data",
     ):
         path = project / name
@@ -94,7 +97,20 @@ def test_unsafe_source_or_output_stops_the_stage(project, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "name", ["site/app/login/page.tsx", "site/app/approve/page.tsx", "site/lib/register-store.ts"]
+    "name",
+    [
+        "site/app/login/page.tsx",
+        "site/app/approve/page.tsx",
+        "site/app/scenario/page.tsx",
+        "site/app/verify/page.tsx",
+        "site/app/workspace/public-key/route.ts",
+        "site/lib/allocate.ts",
+        "site/lib/register-store.ts",
+        "site/lib/release-engine.ts",
+        "site/lib/release-proof.ts",
+        "site/lib/release-replay.ts",
+        "site/lib/verify-audit.ts",
+    ],
 )
 def test_missing_entrypoint_blocks_staging(project, monkeypatch, name):
     monkeypatch.setattr(stage_vercel, "FILES", set(FILES) - {name})
@@ -102,7 +118,16 @@ def test_missing_entrypoint_blocks_staging(project, monkeypatch, name):
         stage(project)
 
 
-@pytest.mark.parametrize("name", ["site/app/workspace/client.csv", "site/register/state.bin"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "site/app/workspace/client.csv",
+        "site/app/workspace/release-record.json",
+        "site/app/verify/previous.json",
+        "site/lib/release-signing.key",
+        "site/register/state.bin",
+    ],
+)
 def test_deployment_rejects_customer_data_even_on_an_expanded_source_list(
     project, monkeypatch, name
 ):

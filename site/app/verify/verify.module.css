@@ -1,0 +1,303 @@
+.main {
+  max-width: 1110px;
+}
+.intro > div:first-child {
+  max-width: 100%;
+}
+.failure,
+.statement {
+  scroll-margin: 16px;
+}
+.intro {
+  margin-bottom: 28px;
+}
+.intro h1 {
+  margin: 10px 0 9px;
+  letter-spacing: -0.055em;
+}
+.intro p {
+  font-size: 16px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.82fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: 24px;
+}
+.panel,
+.statement,
+.empty,
+.failure {
+  background: white;
+  border: var(--rule);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 26px;
+  min-width: 0;
+}
+.panel input[type='file'],
+.source input[type='file'] {
+  font-size: 13px;
+  padding: 7px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.main input::file-selector-button {
+  font: inherit;
+  font-weight: 650;
+  background: var(--tint);
+  color: var(--blue);
+  border: 0;
+  border-radius: 5px;
+  margin-right: 10px;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+.panel small,
+.source small {
+  display: block;
+}
+.panel .key small {
+  margin-top: 8px;
+}
+.panel .key {
+  padding-block: 15px;
+  border-block: var(--rule);
+}
+.panel .key input {
+  font-family: monospace;
+  font-size: 13px;
+}
+.panel a {
+  align-self: center;
+}
+.statement {
+  display: grid;
+  gap: 18px;
+}
+.statement > * {
+  min-width: 0;
+}
+.statement h2 {
+  margin-bottom: 5px;
+}
+.statement h2 + p {
+  font-size: 14px;
+}
+.statement code {
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+.statement dl {
+  font-size: 13px;
+  gap: 9px;
+}
+.statement dt {
+  max-width: 125px;
+}
+.sample,
+.pass,
+.matched,
+.warning,
+.example,
+.checks span,
+.seal {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pass,
+.sample,
+.matched {
+  color: var(--green);
+  font-weight: 650;
+  font-size: 14px;
+}
+.sample {
+  color: var(--blue);
+}
+.statement .warning {
+  font-size: 14px;
+  background: var(--amber);
+  padding: 14px;
+  border-radius: 12px;
+  color: var(--warning);
+}
+.statement .source {
+  background: var(--soft);
+  padding: 17px;
+  border-radius: 13px;
+}
+.source small {
+  margin-top: 8px;
+}
+.example {
+  font-size: 14px;
+  gap: 16px;
+}
+.example button {
+  padding-inline: 10px;
+}
+.log {
+  display: grid;
+}
+.log h3 {
+  margin-bottom: 13px;
+}
+.log details {
+  border-top: var(--rule);
+  padding: 13px 0;
+}
+.log details:last-child {
+  border-bottom: var(--rule);
+}
+.log summary {
+  display: grid;
+  color: var(--ink);
+  grid-template-columns: 1fr 0.71fr 0.93fr;
+  align-items: center;
+  gap: 10px;
+}
+.log summary span:first-child {
+  color: var(--blue);
+}
+.log summary span:first-child::before {
+  content: '›';
+  margin-right: 8px;
+  display: inline-block;
+}
+.log details[open] span:first-child::before {
+  transform: rotate(90deg);
+}
+.log summary span:last-child {
+  text-align: right;
+  color: var(--muted);
+  font-size: 13px;
+}
+.empty,
+.failure {
+  min-height: 450px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.empty p,
+.failure p {
+  max-width: 40ch;
+}
+.failure {
+  border-color: #f4d5bf;
+}
+.failure > svg {
+  color: var(--warning);
+  width: 36px;
+  height: 36px;
+}
+.seal {
+  width: 69px;
+  height: 69px;
+  justify-content: center;
+  background: var(--tint);
+  color: var(--blue);
+  border-radius: 23px;
+  margin-bottom: 4px;
+}
+.seal svg {
+  width: 34px;
+  height: 34px;
+  stroke-width: 1.65;
+}
+.checks {
+  margin-top: 8px;
+  border-top: var(--rule);
+  padding-top: 22px;
+  display: grid;
+  gap: 13px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 565;
+}
+.checks svg {
+  color: var(--green);
+}
+@media (max-width: 1030px) {
+  .grid {
+    gap: 15px;
+  }
+  .panel,
+  .statement,
+  .empty,
+  .failure {
+    padding: 18px;
+  }
+  .example {
+    flex-wrap: wrap;
+  }
+  .statement > section dl {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 830px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .intro {
+    margin-bottom: 20px;
+  }
+  .intro p {
+    font-size: 15px;
+  }
+  .empty,
+  .failure {
+    min-height: 260px;
+    padding-block: 30px;
+  }
+  .log summary {
+    grid-template-columns: 1fr auto;
+  }
+  .log summary span:last-child {
+    text-align: left;
+    grid-column: 1/-1;
+  }
+}
+@media print {
+  :global(body):has(.main) {
+    background: white;
+  }
+  :global(header):has(+ .main),
+  .intro,
+  .panel,
+  .example,
+  .source,
+  .statement button {
+    display: none;
+  }
+  .grid {
+    display: block;
+  }
+  .main {
+    width: 100%;
+    padding: 0;
+  }
+  .statement {
+    border: 0;
+    padding: 0;
+  }
+  .statement > * {
+    break-inside: avoid;
+  }
+  .statement .log {
+    break-inside: auto;
+  }
+  .statement details {
+    break-inside: avoid;
+  }
+  .statement:before {
+    content: 'SantaShield by Aubric · Launch audit';
+    font-size: 20px;
+    font-weight: 700;
+  }
+}

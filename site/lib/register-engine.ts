@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { cleanBudgetRow } from './budget-import.ts'
+import { viewReleases, type ReleaseBook } from './release-engine.ts'
 import type {
   Approval,
   BudgetRow,
@@ -12,8 +13,9 @@ import type {
 
 // Only pass a Register to private storage. Browser responses must go through
 // viewRegister or viewApproval. Link holders get one campaign, never its peers.
-export type Register = Workspace & {
+export type Register = Omit<Workspace, 'releases'> & {
   links: Record<string, string>
+  book?: ReleaseBook
 }
 
 export class RegisterError extends Error {
@@ -134,10 +136,13 @@ function linkExpiry(campaign: Plan, now: number) {
 
 // Store the exact comparison as it appeared at upload time. Later approvals,
 // revocations and expirations cannot change older reports. Retain the newest
-// 30 reports within a single 3 MiB private record, including campaign history.
+// 30 reports within 3 MiB including campaign history. The release book has its
+// own 768 KiB allowance so settlements never remove their source comparison.
 function boundedHistory(r: Register, latest?: Check): Check[] {
   const checks: Check[] = []
-  let bytes = Buffer.byteLength(JSON.stringify({ ...r, checks }))
+  const { name, campaigns, links } = r
+  let bytes = Buffer.byteLength(JSON.stringify({ name, campaigns, checks, links }))
+  if (bytes > maxBytes) throw new RegisterError('This workspace is full.', 413)
   const candidates = latest ? [latest, ...r.checks] : r.checks
   for (const report of candidates.slice(0, 30)) {
     bytes += Buffer.byteLength(JSON.stringify(report)) + (checks.length ? 1 : 0)
@@ -153,12 +158,20 @@ export function newRegister(name: string): Register {
   return { name: label(name, 'workspace name'), campaigns: [], checks: [], links: {} }
 }
 
+// Release calculations never need the approval link hashes. This projection
+// intentionally excludes credentials and cached browser views.
+export function releaseInputs({ name, campaigns, checks, book }: Register) {
+  return { name, campaigns, checks, book }
+}
+
 export function viewRegister(r: Register): Workspace {
   const now = Date.now()
+  const releases = r.book ? viewReleases(releaseInputs(r)) : undefined
   return structuredClone({
     name: r.name,
     campaigns: r.campaigns.map((c) => current(c, now)),
     checks: r.checks,
+    ...(releases && { releases }),
   })
 }
 

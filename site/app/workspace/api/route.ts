@@ -16,6 +16,7 @@ import {
   newRegister,
   reconcile,
   reissue,
+  releaseInputs,
   RegisterError,
   revoke,
   viewApproval,
@@ -29,6 +30,9 @@ import {
   writeRegister,
 } from '../../../lib/register-store'
 import type { Action, Reply } from '../../../lib/register-types'
+import { applyRelease, auditPayload, ReleaseError } from '../../../lib/release-engine'
+import { signRelease } from '../../../lib/release-proof'
+import type { ReleaseAction } from '../../../lib/release-types'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -36,13 +40,20 @@ export const dynamic = 'force-dynamic'
 const csvLimit = 512 * 1024
 // CSV quotes and line breaks can double in size inside a JSON string.
 const maxBody = 2 * csvLimit + 4096
+const maxBook = 768 * 1024
+const maxReply = 4 * 1024 * 1024
 const responseHeaders = {
+  'Content-Type': 'application/json',
   'Cache-Control': 'private, no-store',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 }
-const reply = (data: Reply, status = 200) =>
-  NextResponse.json(data, { status, headers: responseHeaders })
+function reply(data: Reply, status = 200) {
+  const body = JSON.stringify(data)
+  if (Buffer.byteLength(body) > maxReply)
+    throw new RegisterError('The workspace response exceeds the export limit.', 413)
+  return new NextResponse(body, { status, headers: responseHeaders })
+}
 const fail = (status: number, error: string) => reply({ error }, status)
 const guestUnavailable = () => fail(404, 'This approval link is unavailable or has expired.')
 const loginRequired = () => fail(401, 'Open your workspace with its access code.')
@@ -72,6 +83,10 @@ function object(value: unknown): value is Data {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function identifier(value: unknown) {
+  return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value)
+}
+
 function outerShape(body: Data): body is Data & Action {
   const fields = (...keys: string[]) =>
     Object.keys(body).length === keys.length + 1 && keys.every((key) => Object.hasOwn(body, key))
@@ -83,10 +98,41 @@ function outerShape(body: Data): body is Data & Action {
       return fields('code') && typeof body.code === 'string'
     case 'logout':
     case 'load':
+    case 'audit':
       return fields()
+    case 'setLimit':
+      return (
+        fields('requestId', 'client', 'currency', 'limitCents') &&
+        identifier(body.requestId) &&
+        typeof body.client === 'string' &&
+        typeof body.currency === 'string' &&
+        Number.isSafeInteger(body.limitCents)
+      )
+    case 'reserve':
+      return (
+        fields('requestId', 'campaignId', 'checkId') &&
+        identifier(body.requestId) &&
+        identifier(body.campaignId) &&
+        identifier(body.checkId)
+      )
+    case 'dispatch':
+    case 'cancel':
+      return (
+        fields('requestId', 'reservationId') &&
+        identifier(body.requestId) &&
+        identifier(body.reservationId)
+      )
+    case 'settle':
+      return (
+        fields('requestId', 'reservationId', 'outcome', 'reference') &&
+        identifier(body.requestId) &&
+        identifier(body.reservationId) &&
+        (body.outcome === 'confirmed' || body.outcome === 'failed') &&
+        typeof body.reference === 'string'
+      )
     case 'revoke':
     case 'reissue':
-      return fields('id') && typeof body.id === 'string' && /^[0-9a-f]{32}$/.test(body.id)
+      return fields('id') && identifier(body.id)
     case 'add':
       return fields('plan') && object(body.plan)
     case 'preview':
@@ -180,6 +226,43 @@ async function existing(id: string) {
   return { data: record.data, version: record.version }
 }
 
+// A reservation competes with other buyers, a newer export, a revocation or
+// erasure. After a lost compare-and-swap, re-evaluate the original command
+// against a fresh snapshot. Never reuse the previous approval or mutated book.
+async function release(
+  workspaceId: string,
+  command: ReleaseAction,
+  snapshot: { data: Register; version: string },
+) {
+  const deadline = Date.now() + 8000
+  for (let attempt = 0; ; attempt++) {
+    const { data, version } = snapshot
+    const state = releaseInputs(data)
+    applyRelease(state, command)
+    if (!state.book || Buffer.byteLength(JSON.stringify(state.book)) > maxBook)
+      throw new RegisterError('This release ledger is full.', 413)
+    const replay = state.book === data.book
+    data.book = state.book
+    const response = reply({ workspaceId, workspace: viewRegister(data) })
+    if (replay) return response
+    try {
+      await writeRegister(workspaceId, data, version)
+      return response
+    } catch (error) {
+      // A timeout may indicate a committed write. Only a proven version
+      // conflict permits an automatic retry. The request ID stays unchanged.
+      if (!(error instanceof RegisterConflict) || attempt >= 7 || Date.now() >= deadline)
+        throw error
+    }
+    await new Promise((resolve) =>
+      setTimeout(resolve, 10 + Math.random() * Math.min(250, 20 * 2 ** attempt)),
+    )
+    const fresh = await existing(workspaceId)
+    if (!fresh) return loginRequired()
+    snapshot = fresh
+  }
+}
+
 async function handle(body: Action, request: Request) {
   const expected = request.headers.get('x-santashield-workspace')
   if (body.action === 'logout') {
@@ -234,6 +317,14 @@ async function handle(body: Action, request: Request) {
   if (body.action === 'load') return reply({ workspaceId, workspace: viewRegister(data) })
   let guest: Reply['guest']
   switch (body.action) {
+    case 'audit':
+      return reply({ audit: signRelease(auditPayload(releaseInputs(data), workspaceId)) })
+    case 'setLimit':
+    case 'reserve':
+    case 'dispatch':
+    case 'cancel':
+    case 'settle':
+      return release(workspaceId, body, record)
     case 'add': {
       const { campaign, token } = addCampaign(data, body.plan)
       guest = { workspaceId, id: campaign.id, token }
@@ -257,8 +348,9 @@ async function handle(body: Action, request: Request) {
     default:
       return invalid()
   }
+  const response = reply({ workspaceId, workspace: viewRegister(data), guest })
   await writeRegister(workspaceId, data, version)
-  return reply({ workspaceId, workspace: viewRegister(data), guest })
+  return response
 }
 
 export async function POST(request: Request) {
@@ -273,7 +365,8 @@ export async function POST(request: Request) {
     if (error instanceof RegisterConflict)
       return fail(409, 'Another change was saved first. Refresh the workspace and try again.')
     if (error instanceof BudgetImportError) return fail(422, error.message)
-    if (error instanceof RegisterError) return fail(error.status, error.message)
+    if (error instanceof RegisterError || error instanceof ReleaseError)
+      return fail(error.status, error.message)
     return unavailable()
   }
 }

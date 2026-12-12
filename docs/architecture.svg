@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1010" width="1200" height="1010" role="img" aria-labelledby="title description">
-  <title id="title">SantaShield architecture and campaign approval flow</title>
-  <desc id="description">A media buyer shares a one-use budget request with a client. A separate campaign CSV comes from the buyer. The Next.js workspace on Vercel compares the client's decision with the export and stores encrypted records in private Vercel Blob. A buyer downloads the report and controls launch in the ad platform. The separate desktop simulator uses signed creative approvals, optional Grok drafts and local signing with keys from 1Password.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1214" width="1200" height="1214" role="img" aria-labelledby="title description">
+  <title id="title">How SantaShield checks a campaign against a shared lifetime cap</title>
+  <desc id="description">In the hosted workspace, Next.js compares a client decision with the buyer’s CSV. Private Vercel Blob stores an encrypted record using compare-and-swap. Buyers reserve only what fits. A handoff without confirmation still counts until the buyer records an outcome. The server signs a snapshot of the release history with Ed25519. The browser or independent Python verifier checks the signature, hash chain and balances offline. The separate desktop simulator signs with local keys derived from 1Password secrets.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0 10 5 0 10 2.6 5Z" fill="#2855d8"/>
@@ -12,118 +12,168 @@
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill:#142238 }
       .h { font-size:34px; font-weight:730; letter-spacing:-1px }
       .label { font-size:17px; font-weight:700; fill:#2751bf; letter-spacing:1.6px }
-      .name { font-size:24px; font-weight:700; letter-spacing:-.5px }
+      .name { font-size:25px; font-weight:700; letter-spacing:-.5px }
       .body { font-size:20px; fill:#42546c }
-      .note { font-size:18px; fill:#52647e }
-      .sub { font-size:20px; font-weight:700 }
-      .mono { font-size:18px; font-family:ui-monospace, "SFMono-Regular", Consolas, monospace; fill:#3156b2 }
+      .sub { font-size:22px; font-weight:700; letter-spacing:-.3px }
+      .mono { font-size:18px; font-family:ui-monospace, "SFMono-Regular", Consolas, monospace }
       .panel { fill:white; stroke:#ced8e8; stroke-width:1.7 }
       .flow { stroke:#2855d8; stroke-width:3; fill:none; marker-end:url(#arrow) }
       .aux { stroke:#63738e; stroke-width:2.6; fill:none; marker-end:url(#dim) }
       .line { stroke:#d9e1ec; stroke-width:1.6 }
-      .icon { stroke:#2751ce; fill:none; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }
+      .icon { stroke:#2751ce; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
       .white { fill:white }
-      .warn { fill:#aa3c16 }
+      .warn { fill:#9f3912; font-weight:650 }
+      .number { font-size:19px; font-weight:700; fill:white; text-anchor:middle }
     </style>
   </defs>
+  <rect width="1200" height="1214" rx="22" fill="#f6f8fc"/>
 
-  <rect width="1200" height="1010" rx="22" fill="#f6f8fc"/>
-  <g aria-label="Hosted budget review">
-    <path d="M40 31 58 24 76 31V43Q76 59 58 67Q40 59 40 43Z" fill="#2554dc"/>
-    <path d="M58 30Q59 43 70 44Q59 45 58 59Q57 45 46 44Q57 43 58 30Z" fill="white"/>
-    <text x="90" y="56" class="h">How SantaShield checks a campaign</text>
-    <text x="1160" y="52" class="label" text-anchor="end">HOSTED WORKSPACE</text>
-    <text x="40" y="97" class="body">Two inputs meet at the approval check. The media buyer decides whether to launch.</text>
-
-    <rect class="panel" x="40" y="133" width="300" height="220" rx="16"/>
-    <g class="icon" transform="translate(62 155)">
-      <circle cx="10" cy="8" r="6"/><path d="M0 28V25Q0 17 10 17T20 25V28M20 3A6 6 0 0 1 20 14M25 18Q31 20 31 26V28"/>
+  <g aria-label="Hosted workspace">
+    <g transform="translate(34 22)">
+      <path d="M20 1 38 8v12c0 10-8 18-18 23C10 38 2 30 2 20V8Z" fill="#2455e4"/>
+      <path d="M20 1 38 8v12c0 10-8 18-18 23V1Z" fill="#163fbe"/>
+      <path d="M20 8c0 7-3 11-12 12 9 1 12 5 12 13 1-8 4-12 12-13C24 19 21 15 20 8Z" fill="white"/>
+      <path d="m24 13 4-4m-16 2 3 3m-3 14 3-3m10 0 3 3" stroke="white" stroke-width="1.8" stroke-linecap="round" fill="none"/>
     </g>
-    <text x="108" y="178" class="label">APPROVAL</text>
-    <text x="62" y="223" class="name">Buyer and client</text>
-    <text x="62" y="258" class="body">Buyer enters the plan.</text>
-    <text x="62" y="286" class="body">Client approves or declines</text>
-    <text x="62" y="314" class="body">through a one-use link.</text>
+    <text x="86" y="55" class="h">How SantaShield checks a launch</text>
+    <text x="1164" y="52" class="label" text-anchor="end">HOSTED WORKSPACE</text>
+    <text x="36" y="93" class="body">One workspace tracks a single client’s budget across ad accounts in the same currency.</text>
 
-    <rect class="panel" x="40" y="383" width="300" height="290" rx="16"/>
-    <g class="icon" transform="translate(62 405)">
-      <rect x="1" y="2" width="29" height="25" rx="3"/><path d="M2 10H29M2 18H29M11 11V26M21 11V26"/>
+    <g aria-label="Client approval">
+      <rect class="panel" x="36" y="121" width="326" height="118" rx="16"/>
+      <g class="icon" transform="translate(58 139) scale(.9)">
+        <circle cx="10" cy="8" r="6"/><path d="M0 28V25Q0 17 10 17T20 25V28M20 3A6 6 0 0 1 20 14M25 18Q31 20 31 26V28"/>
+      </g>
+      <text x="101" y="161" class="sub">Client approval</text>
+      <text x="58" y="193" class="body">One decision per link.</text>
+      <text x="58" y="220" class="body">Names are self-reported.</text>
     </g>
-    <text x="108" y="429" class="label">AD SETTINGS</text>
-    <text x="62" y="474" class="name">Campaign CSV</text>
-    <text x="62" y="509" class="body">Buyer previews a file,</text>
-    <text x="62" y="537" class="body">then submits it for review.</text>
-    <path class="line" d="M62 560H318"/>
-    <text x="62" y="592" class="sub">Optional Meta export</text>
-    <text x="62" y="619" class="note">The read-only script keeps</text>
-    <text x="62" y="643" class="note">the API token off the site.</text>
-
-    <path class="flow" d="M341 242H400"/>
-    <path class="flow" d="M341 451H400"/>
-
-    <rect x="406" y="133" width="388" height="366" rx="16" fill="#fff" stroke="#4671e6" stroke-width="2.5"/>
-    <path d="M422 133H778Q794 133 794 149V223H406V149Q406 133 422 133Z" fill="#2351cf"/>
-    <text x="433" y="171" class="name white">Next.js on Vercel</text>
-    <text x="433" y="202" class="mono white">POST /workspace/api</text>
-    <text x="433" y="260" class="sub">Record the decision</text>
-    <text x="433" y="290" class="body">Check the link and expiry.</text>
-    <text x="433" y="318" class="body">Close the link after one decision.</text>
-    <path class="line" d="M433 340H767"/>
-    <text x="433" y="375" class="sub">Compare each campaign</text>
-    <text x="433" y="405" class="body">Pair account and campaign IDs.</text>
-    <text x="433" y="433" class="body">Check approval, currency, amount</text>
-    <text x="433" y="461" class="body">and daily or lifetime period.</text>
-    <path class="flow" marker-start="url(#arrow)" d="M600 506V548"/>
-    <text x="622" y="533" class="note">Read and save</text>
-
-    <rect class="panel" x="406" y="555" width="388" height="118" rx="16"/>
-    <g transform="translate(433 573) scale(.76)" class="icon">
-      <ellipse cx="17" cy="6" rx="16" ry="6"/><path d="M1 6V34C1 42 33 42 33 34V6M1 20C1 28 33 28 33 20"/>
+    <g aria-label="Buyer upload">
+      <rect class="panel" x="36" y="257" width="326" height="118" rx="16"/>
+      <g class="icon" transform="translate(58 275) scale(.9)">
+        <rect x="1" y="2" width="29" height="25" rx="3"/><path d="M2 10H29M2 18H29M11 11V26M21 11V26"/>
+      </g>
+      <text x="101" y="297" class="sub">Campaign CSV</text>
+      <text x="58" y="329" class="body">Buyer uploads an export.</text>
+      <text x="58" y="356" class="body">Meta tokens stay off the site.</text>
     </g>
-    <text x="482" y="599" class="name">Private Vercel Blob</text>
-    <text x="433" y="631" class="note">AES-256-GCM · Version checks</text>
-    <text x="433" y="655" class="note">Plans, decisions, reports and hashes</text>
+    <path class="flow" d="M365 180H419"/>
+    <path class="flow" d="M365 316H419"/>
 
-    <path class="flow" d="M796 344H854"/>
-    <rect class="panel" x="860" y="133" width="300" height="540" rx="16"/>
-    <g class="icon" transform="translate(883 155)">
-      <path d="M2 0H19L27 8V28H2ZM18 1V9H26M8 15H21M8 21H18"/>
+    <g aria-label="Workspace API">
+      <rect x="425" y="121" width="350" height="254" rx="16" fill="white" stroke="#4671e6" stroke-width="2.5"/>
+      <path d="M441 121H759Q775 121 775 137V204H425V137Q425 121 441 121Z" fill="#2351cf"/>
+      <text x="449" y="156" class="name white">Next.js on Vercel</text>
+      <text x="449" y="184" class="mono white">POST /workspace/api</text>
+      <text x="449" y="239" class="body">Check account and campaign</text>
+      <text x="449" y="266" class="body">IDs, current approval, currency,</text>
+      <text x="449" y="293" class="body">amount and budget period.</text>
+      <path class="line" d="M449 317H751"/>
+      <text x="449" y="351" class="body">Unsigned CSV or JSON report</text>
     </g>
-    <text x="926" y="178" class="label">BUYER REPORT</text>
-    <text x="882" y="223" class="name">Example result</text>
-    <text x="882" y="257" class="body">Lifetime budget · USD</text>
-    <path class="line" d="M882 281H1138"/>
-    <text x="882" y="320" class="body">Approved</text>
-    <text x="1138" y="320" class="name" text-anchor="end">$5,000</text>
-    <text x="882" y="364" class="body">Exported</text>
-    <text x="1138" y="364" class="name" text-anchor="end">$50,000</text>
-    <rect x="882" y="388" width="256" height="93" rx="12" fill="#fff0e6"/>
-    <text x="899" y="423" class="sub warn">Needs review</text>
-    <text x="899" y="456" class="sub warn">$45,000 above plan</text>
-    <text x="882" y="525" class="sub">Download CSV or JSON</text>
-    <text x="882" y="562" class="body">The buyer fixes the draft</text>
-    <text x="882" y="590" class="body">in the ad platform, then</text>
-    <text x="882" y="618" class="body">checks a fresh export.</text>
+    <path class="flow" marker-start="url(#arrow)" d="M782 248H831"/>
+
+    <g aria-label="Encrypted storage">
+      <rect class="panel" x="838" y="121" width="326" height="254" rx="16"/>
+      <g transform="translate(861 141) scale(.75)" class="icon">
+        <ellipse cx="17" cy="6" rx="16" ry="6"/><path d="M1 6V34C1 42 33 42 33 34V6M1 20C1 28 33 28 33 20"/>
+      </g>
+      <text x="900" y="164" class="sub">Private Vercel Blob</text>
+      <text x="860" y="199" class="body">AES-256-GCM encryption</text>
+      <path class="line" d="M860 221H1142"/>
+      <text x="860" y="257" class="sub">Compare-and-swap</text>
+      <text x="860" y="289" class="body">Each write must match the</text>
+      <text x="860" y="316" class="body">version read. On conflict,</text>
+      <text x="860" y="343" class="body">recheck the latest balance.</text>
+    </g>
+    <path class="flow" d="M600 378V412"/>
   </g>
 
-  <path d="M40 710H1160" class="line"/>
+  <g aria-label="Reservation, manual handoff and reconciliation">
+    <rect x="36" y="418" width="1128" height="271" rx="18" fill="#e7eeff" stroke="#b4c8f7" stroke-width="1.7"/>
+    <path d="M54 418H1146Q1164 418 1164 436V485H36V436Q36 418 54 418Z" fill="#163eac"/>
+    <text x="60" y="460" class="name white">Shared lifetime cap</text>
+    <text x="1138" y="459" class="sub white" text-anchor="end">Available = cap − reserved − unresolved − confirmed</text>
+
+    <g aria-label="Reserve">
+      <rect class="panel" x="60" y="507" width="330" height="160" rx="14"/>
+      <circle cx="97" cy="541" r="16" fill="#2351cf"/>
+      <text x="97" y="548" class="number">1</text>
+      <text x="126" y="548" class="sub">Reserve if it fits</text>
+      <text x="81" y="582" class="body">Use a match from the last</text>
+      <text x="81" y="609" class="body">15 minutes. Unused holds</text>
+      <text x="81" y="636" class="body">expire after 10 minutes.</text>
+    </g>
+    <path class="flow" d="M393 587H429"/>
+    <g aria-label="Handoff without confirmation">
+      <rect x="435" y="507" width="330" height="160" rx="14" fill="#fff7ef" stroke="#edc09a" stroke-width="1.7"/>
+      <circle cx="472" cy="541" r="16" fill="#af4313"/>
+      <text x="472" y="548" class="number">2</text>
+      <text x="501" y="548" class="sub">Begin handoff</text>
+      <text x="456" y="582" class="body">Buyer launches manually.</text>
+      <text x="456" y="609" class="body warn">No confirmation?</text>
+      <text x="456" y="636" class="body warn">The hold no longer expires.</text>
+    </g>
+    <path class="flow" d="M768 587H804"/>
+    <g aria-label="Reconcile">
+      <rect class="panel" x="810" y="507" width="330" height="160" rx="14"/>
+      <circle cx="847" cy="541" r="16" fill="#2351cf"/>
+      <text x="847" y="548" class="number">3</text>
+      <text x="876" y="548" class="sub">Reconcile</text>
+      <text x="831" y="582" class="body">Buyer records a reference.</text>
+      <text x="831" y="609" class="body">Success still counts.</text>
+      <text x="831" y="636" class="body">Failure frees the amount.</text>
+    </g>
+  </g>
+  <path class="flow" d="M600 691V727"/>
+
+  <g aria-label="Hosted audit and independent offline verification">
+    <rect class="panel" x="36" y="733" width="1128" height="178" rx="16"/>
+    <g class="icon" transform="translate(58 758)">
+      <path d="M11 8H9A7 7 0 0 0 9 22H11M19 8H21A7 7 0 0 1 21 22H19M9 15H21"/>
+    </g>
+    <text x="101" y="781" class="sub">Release history</text>
+    <text x="58" y="817" class="body">Each event links to the prior</text>
+    <text x="58" y="844" class="body">event’s SHA-256 hash.</text>
+    <text x="58" y="871" class="body">Exact retries add no event.</text>
+    <path class="flow" d="M365 822H419"/>
+
+    <g class="icon" transform="translate(449 758)">
+      <path d="M2 0H19L27 8V28H2ZM18 1V9H26M9 18L13 22L20 15"/>
+    </g>
+    <text x="492" y="781" class="sub">Signed audit</text>
+    <text x="449" y="817" class="body">The server replays the ledger,</text>
+    <text x="449" y="844" class="body">then signs the snapshot with</text>
+    <text x="449" y="871" class="body">its own Ed25519 key.</text>
+    <path class="flow" d="M779 822H832"/>
+
+    <g class="icon" transform="translate(860 758)">
+      <path d="M15 1 28 6V14Q28 23 15 29Q2 23 2 14V6ZM9 14L13 18L21 10"/>
+    </g>
+    <text x="901" y="781" class="sub">Browser or Python</text>
+    <text x="860" y="817" class="body">Pin the issuer key separately.</text>
+    <text x="860" y="844" class="body">Check the signature, chain</text>
+    <text x="860" y="871" class="body">and every balance.</text>
+  </g>
+
+  <path d="M36 944H1164" class="line"/>
   <g aria-label="Separate desktop workflow">
-    <text x="40" y="754" class="name">Desktop launch simulator</text>
-    <text x="1160" y="752" class="label" text-anchor="end">SEPARATE FROM THE WORKSPACE</text>
-    <rect class="panel" x="40" y="781" width="300" height="136" rx="16"/>
-    <text x="62" y="823" class="sub">Aubric review</text>
-    <text x="62" y="857" class="body">Reviewer signs the ad</text>
-    <text x="62" y="885" class="body">and launch settings.</text>
-    <path class="aux" d="M342 849H400"/>
-    <rect class="panel" x="406" y="781" width="388" height="136" rx="16"/>
-    <text x="433" y="823" class="sub">FastAPI and SQLite</text>
-    <text x="433" y="857" class="body">Compare the current revision</text>
-    <text x="433" y="885" class="body">with the signed manifest.</text>
-    <path class="aux" d="M858 849H800"/>
-    <rect class="panel" x="860" y="781" width="300" height="136" rx="16"/>
-    <text x="882" y="823" class="sub">1Password CLI</text>
-    <text x="882" y="857" class="body">Supplies keys for local</text>
-    <text x="882" y="885" class="body">Ed25519 signatures.</text>
-    <text x="40" y="964" class="body">Grok can draft sample copy. The simulator rechecks edits. Neither workflow publishes or pauses live ads.</text>
+    <text x="36" y="988" class="name">Desktop launch simulator</text>
+    <text x="1164" y="986" class="label" text-anchor="end">SEPARATE FROM THE WORKSPACE</text>
+    <rect class="panel" x="36" y="1013" width="326" height="131" rx="16"/>
+    <text x="58" y="1054" class="sub">Aubric review</text>
+    <text x="58" y="1087" class="body">Reviewer signs a specific</text>
+    <text x="58" y="1114" class="body">ad and launch settings.</text>
+    <path class="aux" d="M365 1078H419"/>
+    <rect class="panel" x="425" y="1013" width="350" height="131" rx="16"/>
+    <text x="449" y="1054" class="sub">FastAPI and SQLite</text>
+    <text x="449" y="1087" class="body">Compare the latest revision</text>
+    <text x="449" y="1114" class="body">with the signed manifest.</text>
+    <path class="aux" d="M835 1078H781"/>
+    <rect class="panel" x="838" y="1013" width="326" height="131" rx="16"/>
+    <text x="860" y="1054" class="sub">1Password CLI</text>
+    <text x="860" y="1087" class="body">Supplies secrets for local</text>
+    <text x="860" y="1114" class="body">Ed25519 signing.</text>
+    <text x="36" y="1183" class="body">Grok can draft sample copy. Neither workflow publishes or pauses live ads.</text>
   </g>
 </svg>

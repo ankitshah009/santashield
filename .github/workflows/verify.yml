@@ -37,7 +37,7 @@ jobs:
           npm run build
           npm run lint
           npm run typecheck
-      - name: Check budget imports, approvals and encrypted storage
+      - name: Check approvals, allocation, signed releases and encrypted storage
         working-directory: site
         run: |
           node --experimental-strip-types --test \
@@ -66,7 +66,7 @@ jobs:
           wait "$publisher" || failed=1
           wait "$tools" || failed=1
           exit "$failed"
-      - name: Test hosted review and buyer workspaces on loopback
+      - name: Test hosted review, buyer workspaces and releases on loopback
         shell: bash
         env:
           UV_OFFLINE: "1"
@@ -95,7 +95,10 @@ jobs:
           reviewer=$!
           uv run --python 3.14 --frozen --no-sync --no-env-file python -m scripts.check_workspace "$origin" &
           workspace=$!
+          uv run --python 3.14 --frozen --no-sync --no-env-file python -m scripts.check_releases "$origin" &
+          releases=$!
           failed=0
           wait "$reviewer" || failed=1
           wait "$workspace" || failed=1
+          wait "$releases" || failed=1
           exit "$failed"

@@ -1,3 +1,4 @@
+import type { ReleaseAction, ReleaseView, SignedAudit } from './release-types'
 import type { BudgetRow } from './budget-import'
 
 export type { BudgetRow }
@@ -33,9 +34,16 @@ export type Check = {
   digest: string // sha256 raw uploaded bytes
   rows: CheckRow[]
 }
-export type Workspace = { name: string; campaigns: Campaign[]; checks: Check[] }
+export type Workspace = {
+  name: string
+  campaigns: Campaign[]
+  checks: Check[]
+  releases?: ReleaseView
+}
 export type Guest = { workspaceId: string; id: string; token: string }
 export type Action =
+  | ReleaseAction
+  | { action: 'audit' }
   | { action: 'create'; name: string }
   | { action: 'login' | 'erase'; code: string }
   | { action: 'load' | 'logout' }
@@ -51,4 +59,5 @@ export type Reply = {
   guest?: Guest
   approval?: Approval
   error?: string
+  audit?: SignedAudit
 }

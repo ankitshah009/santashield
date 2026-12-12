@@ -1,6 +1,6 @@
 import { ArrowUpRight, CirclePause, ShieldCheck, TreePine, ArrowRight } from 'lucide-react'
 import { Brand } from './Desk'
-import { AccessControls, LoginControls } from '../app/auth/Logout'
+import { AccessControls, CampaignDemo, LoginControls } from '../app/auth/Logout'
 import styles from '../app/login/login.module.css'
 
 type Options = { desktop?: boolean; workos?: boolean; operator?: boolean; failed?: boolean }
@@ -36,14 +36,29 @@ export default function UseCase({
             <h1>
               Catch budget errors <em>before launch.</em>
             </h1>
-            <p>
-              Your client approved <strong>$5,000</strong>. Someone entered <strong>$50,000</strong>{' '}
-              in Ads Manager.
-            </p>
-            <p>
-              Get client approval with a link. Compare the budget in your ad export with what they
-              approved, then send the report to your team.
-            </p>
+            {desktop ? (
+              <>
+                <p>
+                  Your client approved <strong>$5,000</strong>. Someone entered{' '}
+                  <strong>$50,000</strong> in Ads Manager.
+                </p>
+                <p>
+                  Review the flagged ad, restore its approved budget and see what happens if the
+                  publisher changes it again.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  Catch an extra zero in Ads Manager. Then check whether campaigns across accounts
+                  fit your client’s budget.
+                </p>
+                <p>
+                  Three teams each have approval for <strong>$2,000</strong>. With one{' '}
+                  <strong>$5,000</strong> limit, which campaigns can launch?
+                </p>
+              </>
+            )}
             <LoginControls desktop={desktop} />
             {failed && (
               <p role="alert" className={styles.error}>
@@ -84,7 +99,7 @@ export default function UseCase({
               </div>
               <div className={styles.impact}>
                 <b>$45,000 over budget</b>
-                <span>10× approved</span>
+                {desktop ? <span>10× approved</span> : <CampaignDemo desktop={false} />}
               </div>
             </figcaption>
           </figure>
@@ -112,10 +127,10 @@ export default function UseCase({
           <div>
             <span>03</span>
             <div>
-              <h2>Resolve differences</h2>
+              <h2>Check the shared limit</h2>
               <p>
-                Fix the settings in your ad platform and check again. Download the record for
-                finance. SantaShield never changes live ads.
+                Reserve each campaign’s budget against one client limit. Your team still controls
+                launches in the ad platform.
               </p>
             </div>
           </div>

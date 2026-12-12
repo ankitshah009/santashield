@@ -1,8 +1,8 @@
 # How SantaShield checks a launch
 
-Start with the decision you need to make. A budget workspace compares campaign rows with a client’s recorded decision. The independent file checker verifies a creative against a signed manifest. A publisher simulator demonstrates how a system with control over launch and settlement could enforce that manifest.
+The buyer workspace compares campaign rows with client approvals, reserves capacity under one shared limit and records the outcome of each manual launch. The server signs the release history for offline verification. A separate creative checker and publisher simulator demonstrate how an Aubric approval can follow an ad into launch review.
 
-[![Campaign data flows from the buyer and client through the hosted API into an encrypted record and downloadable report. The separate desktop process checks a signed creative.](architecture.svg)](architecture.svg)
+[![Campaign approvals and CSV comparisons feed the hosted release ledger. The desktop simulator checks a signed creative separately.](architecture.svg)](architecture.svg)
 
 The hosted workspace receives the campaign CSV when the buyer submits it. The [optional Meta exporter](../scripts/pull_meta_budgets.py) runs on the buyer’s machine, so the access token stays there. The buyer retains control of the ad account throughout.
 
@@ -31,10 +31,72 @@ sequenceDiagram
 1. **Workspace access.** The [access layer](../site/lib/register-auth.ts) generates a 256-bit bearer code. The response presents it once. Its SHA-256 digest identifies the workspace. A host-only, Secure, HttpOnly, SameSite=Strict cookie holds the code for up to 30 days. Sign-out clears that browser’s cookie. The code still works for sign-in. Workspace creation uses shared daily limits of 12 per address and 500 overall.
 2. **One decision.** The [engine](../site/lib/register-engine.ts) binds a random link token to the request fields and deadline. The URL fragment is removed from browser history on opening. The client submits the token in the request body. A replacement invalidates the previous link. A decision consumes it. The issuing browser cannot decide while signed in to that workspace. A forwarded link or a second profile can still act, and the reviewer’s name is self-reported.
 3. **Comparison.** Both browser and server [parse the CSV](../site/lib/budget-import.ts). The preview stays on the device. Submitting sends the full file. The server independently checks its rows, hashes the original UTF-8 bytes and matches normalized account and campaign IDs. Currency, daily or lifetime period and integer cents must match a current approval. A missing approved row is an exception. Names are descriptive. [CSV and JSON exports](../site/lib/check-export.ts) reflect that point in time. Neither carries a digital signature.
-4. **Persistence.** The [store](../site/lib/register-store.ts) uses an opaque object name and an AES-256-GCM key derived for each workspace with HKDF-SHA256. The path is authenticated alongside the encrypted data. A change requires the same storage version read at the start of the operation. Conflicting updates require a refresh. The API can decrypt the record, which contains campaign versions, names, notes, decisions and comparison rows. It discards the raw CSV after processing.
-5. **Retention.** A workspace supports 100 campaign versions. It keeps up to 30 recent comparisons within a 3 MiB record, dropping older checks as needed. Deletion requires a signed-in workspace and the matching code. A conditional write replaces the record with an encrypted deletion marker. Access codes and invitation links then stop working. Downloaded reports and any provider backups have separate lifecycles.
+4. **Persistence.** The [store](../site/lib/register-store.ts) uses an opaque object name and an AES-256-GCM key derived for each workspace with HKDF-SHA256. The path is authenticated alongside the encrypted data. The API reads approvals, comparisons and release events from the same record. An update succeeds only against the version it read. A conflicting write requires a refresh. The API can decrypt the record and discards the raw CSV after processing.
+5. **Retention.** A workspace supports 100 campaign versions and up to 30 recent comparisons within 3 MiB, dropping older checks as needed. The release ledger has its own 768 KiB allowance. Deletion requires a signed-in workspace and the matching code. A conditional write replaces the record with an encrypted deletion marker. Access codes and invitation links then stop working. Downloaded reports and any provider backups have separate lifecycles.
 
-The [pilot guide](pilot.md) includes a campaign CSV, buyer decisions and a read-only Meta import path. The [Meta script](../scripts/pull_meta_budgets.py) runs on the buyer’s machine. The web service receives no platform credential. A digest identifies the submitted file without attesting to its origin or freshness.
+## Shared limit and allocation
+
+An agency can approve campaigns in different ad accounts against one client commitment. The [release engine](../site/lib/release-engine.ts) accepts one fixed limit per workspace for one client and currency. Daily budgets can be compared but cannot reserve a lifetime amount. Each reservation covers the entire approved campaign. A second workspace has an independent limit, so assign one authoritative workspace to a commitment.
+
+**Eligibility.** Client names are case-sensitive after Unicode NFC normalization and collapsing whitespace. At reservation and again before handoff, the server checks the client, currency, approval version, UTC end date and a matching row in the latest comparison. The check must follow the approval and be at most 15 minutes old. A newer comparison supersedes the old check. The 15 minutes measure time since comparison. Uploading an old file today cannot establish that its settings are current.
+
+**Planning.** The [allocator](../site/lib/allocate.ts) takes up to 100 eligible campaigns and the remaining cents. An optional priority campaign consumes capacity first. Sorting the rest by price proves how many can fit. For that count, a branch-and-bound search tries to cover the largest approved amount. A limit of 200,000 splits guarantees an exact result through 20 campaigns. For larger sets the algorithm returns a feasible amount and an upper bound. Equal bounds prove optimality. A suggestion creates no reservation.
+
+**Capacity.** All accounting uses integer cents. At every event the server enforces the following relationship.
+
+```text
+remaining = limit − reserved − uncertain − confirmed
+remaining ≥ 0
+```
+
+| Recorded action | Effect on capacity |
+| --- | --- |
+| Reserve | Hold the full amount for ten minutes. An account and campaign pair with a reserved, uncertain or confirmed amount cannot reserve again. |
+| Cancel or expire | Return an unused reservation to available capacity. Expiry is calculated from the server clock when the ledger is read or replayed. |
+| Begin launch | Move reserved cents to uncertain before the buyer acts outside SantaShield. No advertising API is called. |
+| Confirm | Move uncertain cents to confirmed. The amount continues to count against the cap. |
+| Record that launch failed | Release the uncertain amount after the buyer checks the platform and records a reference. |
+
+Only unused holds time out. An uncertain launch survives the ten-minute deadline, a new CSV and later revocation. Once the buyer starts a handoff, only a recorded outcome can settle it.
+
+**Concurrent requests.** On a storage version conflict the API reads fresh state and reevaluates the same release request, up to seven retries within its retry window. A matching retry of an accepted request ID has no additional effect. The server rejects reuse of the same ID with different terms. A timeout can occur after a successful write, so refresh before taking another action.
+
+The [three-account example](https://santashield.vercel.app/scenario) builds [six sequential snapshots](../site/lib/release-drill.ts) in an isolated, in-memory workspace. It exercises a denied reservation and a duplicate request. The platform response and buyer reference are fictional. The [pilot guide](pilot.md) explains how to test the same decisions with a team.
+
+## Verify a release
+
+The workspace records the limit once and allows up to 100 reservations, for at most 301 events including handoffs and resolutions. Each accepted event has an index, request ID, server timestamp and the previous hash. The hash is SHA-256 over the canonical event without its own hash field. The first event points to 64 zeroes. Each reservation records the approved scope, comparison ID, source digest and decision and check times.
+
+The [signer](../site/lib/release-proof.ts) replays the server-built ledger before signing its canonical payload with Ed25519. A separate HKDF-SHA256 context derives the issuer key from `SANTA_SESSION_SECRET`. All workspaces under the same issuer share that public key. The signed workspace hash distinguishes their histories.
+
+Choose **Shared limit → Signed audit**. The downloaded JSON contains `payload`, `public_key` and `signature`. Its payload uses the `santashield-release-v1` format. Keep the file private because it contains campaign IDs, names, amounts and handoff references. Keep the original CSV and decision records separately.
+
+### In the browser
+
+1. Open [the audit verifier](https://santashield.vercel.app/verify) on a deployment you trust. It requires no workspace access code. Expand **Signing key** and confirm the issuer key with the operator through a separate authenticated channel. The [public key endpoint](https://santashield.vercel.app/workspace/public-key) exposes this deployment’s current key. You can enter a previously trusted key for a historical audit or another issuer.
+2. Select the current audit and optionally an earlier verified audit for the same workspace. Each JSON file is limited to 4 MiB. The [browser verifier](../site/lib/verify-audit.ts) reads both locally. It sends neither file to the server.
+3. Choose **Verify audit**. Web Crypto checks each Ed25519 signature against the chosen public key. The [replay code](../site/lib/release-replay.ts) checks every transition and recomputes balances. With two audits it also checks that the workspace matches, timestamps advance or stay equal, the entire older event sequence is preserved and any new events occur at or after the earlier snapshot.
+4. For an audit with reservations, the [result view](../site/app/verify/Verify.tsx) can hash an original CSV of up to 512 KiB on the device. It counts reservations whose signed source digest matches the exact file bytes. This check cannot establish where that file came from.
+
+**Try a fictional example** uses a [separate disposable key](../site/lib/release-drill.ts) and a synthetic Juniper ledger. **Change one cent** alters the reported balance without re-signing the file. The signature check fails. The example key has no authority over customer records.
+
+The page and its default key come from the same deployment. Confirming a key independently protects against accepting a replacement key inside a file. It cannot establish the integrity of the JavaScript delivered by that deployment. Finance can run its own trusted build or use the separate Python implementation.
+
+### Independently with Python
+
+From a trusted checkout, run the [offline verifier](../scripts/verify_release.py) with `PINNED_KEY` set to the independently confirmed 64-character lowercase hex public key. These commands assume files in Downloads. Substitute their actual paths. Use the second command when you have an independently retained `prior.json` for the same workspace.
+
+```bash
+uv run --python 3.14 --frozen --no-env-file python -m scripts.verify_release \
+  "$HOME/Downloads/release.json" --public-key "$PINNED_KEY"
+
+uv run --python 3.14 --frozen --no-env-file python -m scripts.verify_release \
+  "$HOME/Downloads/release.json" --public-key "$PINNED_KEY" --previous "$HOME/Downloads/prior.json"
+```
+
+Python independently checks the signature, event sequence, hash links, eligibility times, duplicate requests and every intermediate balance. It expires unused holds at the snapshot time and compares all four totals. `--previous` checks continuity. Use `--tip` to check an independently recorded final hash.
+
+A successful replay establishes what the issuer recorded at a particular time. The audit omits the original CSV and cannot prove its origin, an approver’s identity, the platform outcome or the absence of a more recent snapshot. Protect the issuer secret and keep prior audits with finance. Anyone who controls that secret can sign records.
 
 ## Publisher and settlement simulator
 
@@ -122,7 +184,7 @@ Use the printed directory as the Vercel project root and configure these server-
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_REDIRECT_URI` | Optional WorkOS sign-in. Register the exact callback `https://your-host/auth/callback` and set the redirect URI to the same address. |
 | `SANTA_OPERATOR_EMAILS` | Comma-separated list of verified WorkOS addresses eligible for the operator role. Other accepted WorkOS sign-ins receive reviewer access. |
 
-**Protect the encryption key across deployments.** Replacing `SANTA_SESSION_SECRET` invalidates reviewer sessions and makes existing encrypted workspace records unreadable. Keep a protected recovery copy and plan a tested migration using the old key before rotation. No automatic migration is included. The `SANTA_REGISTER_DIR` filesystem backend is for isolated loopback tests only. The store rejects it on Vercel.
+**Protect the encryption key across deployments.** Replacing `SANTA_SESSION_SECRET` changes the release issuer key, invalidates reviewer sessions and makes existing encrypted workspace records unreadable. Retain trusted historical public keys with the corresponding audits. Keep a protected recovery copy of the secret and plan a tested migration using the old key before rotation. No automatic migration is included. The `SANTA_REGISTER_DIR` filesystem backend is for isolated loopback tests only. The store rejects it on Vercel.
 
 The simulator’s [login handlers](../site/lib/auth.ts) use a one-hour cookie with `Secure`, `HttpOnly` and `SameSite=Strict`. Signing out clears the simulator session in that browser. It leaves any WorkOS provider session separate. A shared operator code grants a role to anyone holding that code. Use individual identities when attribution matters. WorkOS was exercised with mocked responses. The demo has no connected WorkOS tenant.
 
@@ -205,6 +267,8 @@ On desktop, publisher sessions, witness keys and auditor keys last for one serve
 
 ## Reproduce the evidence
 
+The [workspace API tests](../site/tests/register-api.test.mjs) use an isolated encrypted store. When six individually approved campaigns competed for two reservations, two writes succeeded. Eight identical requests shared a single reservation. The [allocation tests](../site/tests/allocate.test.mjs) compare the planner against independent exhaustive search on 2,048 small cases and all 1,048,576 subsets of a 20-campaign case. In one synthetic 100-campaign case, 50 campaigns fit and the selected amount was three cents below the known optimum. The planner returned an upper bound and marked that result unproven.
+
 ```bash
 uv sync --python 3.14 --frozen
 uv run --python 3.14 pytest -n auto -q
@@ -215,7 +279,7 @@ uv run --python 3.14 python -m scripts.budget_drill
 
 The drills write `publisher-drill.md`, `campaign-drill.md` and `budget-drill.md` under `artifacts/`. The recorded 18-process run submitted 256 distinct $39 bids twice. The ledger accepted 128 and denied 128. Reconciliation identified a $39 gap after a worker exited. Recovery left 128 receipts totaling $4,992, with $8 remaining. Process scheduling and timing vary by host.
 
-The [CI workflow](../.github/workflows/verify.yml) also builds, lints and type-checks the site. Parallel Node tests exercise approval decisions, API access, CSV parsing, report exports and encrypted storage. The [receipt check](../scripts/check_receipts.py) generates valid and altered Python records and verifies the decisions in Web Crypto.
+The [CI workflow](../.github/workflows/verify.yml) also builds, lints and type-checks the site. Parallel Node tests exercise workspace access, CSV parsing, allocation, releases, signatures and encrypted storage. The [receipt check](../scripts/check_receipts.py) generates valid and altered Python records and verifies the decisions in Web Crypto.
 
 ```bash
 (cd site && npm ci && npm run build && npm run lint && npm run typecheck)
@@ -245,4 +309,4 @@ The [hosted check](../scripts/check_hosted.py) exercises sign-in, session isolat
 uv run --python 3.14 --frozen python -m scripts.check_hosted https://santashield.vercel.app
 ```
 
-The [workspace browser check](../scripts/check_workspace.py) uses separate buyer and guest profiles with fictional budgets. It accepts only a loopback server with an explicit port. Follow the final [CI step](../.github/workflows/verify.yml) to build a temporary hosted stage and run both browser checks in parallel. The temporary storage test does not exercise a real Blob account or ad platform.
+The [workspace check](../scripts/check_workspace.py) uses separate buyer and guest profiles with fictional budgets. The [release check](../scripts/check_releases.py) exercises the shared limit and verifies the downloaded audit. It then loads the anonymous verifier and blocks network access before selecting files. These checks require loopback and an explicit port. The final [CI step](../.github/workflows/verify.yml) builds a temporary hosted stage and runs all three browser checks in parallel. It uses an isolated directory for encrypted records and has no live ad account.

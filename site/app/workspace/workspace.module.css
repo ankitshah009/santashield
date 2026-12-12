@@ -960,3 +960,11 @@
     grid-template-columns: minmax(0, 1fr) minmax(80px, 39%) 12px;
   }
 }
+@media (max-width: 520px) {
+  .tabs button span {
+    display: none;
+  }
+  .tabs {
+    gap: clamp(10px, 4vw, 20px);
+  }
+}

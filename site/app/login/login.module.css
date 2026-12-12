@@ -135,7 +135,7 @@
   justify-content: flex-start;
   gap: 7px;
   font-size: 13px;
-  margin-top: 4px;
+  min-height: 32px;
   color: var(--muted);
   text-align: left;
 }
@@ -304,12 +304,31 @@
 }
 .impact {
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
   color: #b2301a;
   font-size: 14px;
   font-weight: 570;
 }
 .impact b {
   font-weight: 670;
+}
+.adDemo {
+  color: var(--blue);
+  background: #edf3ff;
+  border-radius: 8px;
+  padding: 0 12px;
+  min-height: 37px;
+  font-weight: 680;
+  gap: 7px;
+}
+.adDemo svg {
+  width: 16px;
+  height: 16px;
+}
+.adDemo:hover:not(:disabled) {
+  color: #143fbf;
+  background: #dae6ff;
 }
 .workflow {
   display: grid;
@@ -411,7 +430,8 @@
   margin-top: 20px;
   min-height: 46px;
 }
-.entry .error {
+.entry .error,
+.impact .error {
   color: #aa321a;
   margin: 4px 0 0;
   font-size: 14px;
@@ -688,6 +708,10 @@
   .figures span {
     font-size: 12px;
   }
+  .adDemo {
+    padding-inline: 9px;
+    gap: 4px;
+  }
   .meter {
     margin: 11px 0 6px;
     height: 6px;
@@ -728,5 +752,13 @@
   }
   .intro h1 {
     font-size: 9.85vw;
+  }
+}
+@media (max-width: 340px) {
+  .entry a.try svg {
+    display: none;
+  }
+  .fileLink {
+    font-size: 12px;
   }
 }

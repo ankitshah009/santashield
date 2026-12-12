@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -8,6 +8,8 @@ import { describe, it } from 'node:test'
 import ts from 'typescript'
 import * as budgets from '../lib/budget-import.ts'
 import * as engine from '../lib/register-engine.ts'
+import * as releases from '../lib/release-engine.ts'
+import * as proof from '../lib/proof.ts'
 
 const require = createRequire(import.meta.url)
 const hash = (value) => createHash('sha256').update(value).digest('hex')
@@ -48,10 +50,11 @@ async function compile(path) {
   }
 }
 
-const [makeRoute, makeAuth, makeStore] = await Promise.all([
+const [makeRoute, makeAuth, makeStore, makeSigner] = await Promise.all([
   compile('../app/workspace/api/route.ts'),
   compile('../lib/register-auth.ts'),
   compile('../lib/register-store.ts'),
+  compile('../lib/release-proof.ts'),
 ])
 
 // Every test gets its own encrypted register, mock cookie jar and synthetic server
@@ -61,13 +64,25 @@ async function setup(t) {
   t.after(() => rm(dir, { recursive: true, force: true }))
   const env = { SANTA_SESSION_SECRET: random(), SANTA_HOSTED: '1', SANTA_REGISTER_DIR: dir }
   const store = makeStore({ ...env }, { '@vercel/blob': {} })
+  const signer = makeSigner(env, { './proof': proof, './release-engine': releases })
   const jar = new Map()
   let reads = 0
+  let nextWrite
   const observed = {
     ...store,
     readRegister(id) {
       reads++
       return store.readRegister(id)
+    },
+    async writeRegister(id, data, version) {
+      // Inject a competing write between the route's read and its conditional
+      // storage call, without relying on thread timing to reproduce a race.
+      if (nextWrite) {
+        const callback = nextWrite
+        nextWrite = undefined
+        await callback(id, data, version)
+      }
+      return store.writeRegister(id, data, version)
     },
   }
   const auth = makeAuth(env, {
@@ -81,6 +96,8 @@ async function setup(t) {
     '../../../lib/register-store': observed,
     '../../../lib/register-engine': engine,
     '../../../lib/budget-import': budgets,
+    '../../../lib/release-engine': releases,
+    '../../../lib/release-proof': signer,
   })
   async function send(body, extra = {}, query = '') {
     const headers = {
@@ -123,7 +140,19 @@ async function setup(t) {
     const headers = { [workspaceHeader]: account.workspaceId }
     return { ...account, headers, write: (body, status) => call(body, status, headers) }
   }
-  return { env, jar, store, send, call, buyer, reads: () => reads }
+  return {
+    env,
+    jar,
+    store,
+    signer,
+    send,
+    call,
+    buyer,
+    reads: () => reads,
+    onNextWrite(callback) {
+      nextWrite = callback
+    },
+  }
 }
 
 describe('Workspace API', { concurrency: availableParallelism() }, () => {
@@ -330,5 +359,240 @@ describe('Workspace API', { concurrency: availableParallelism() }, () => {
     await call(create, 200, { 'x-vercel-forwarded-for': '192.0.2.1' })
     env.SANTA_SESSION_SECRET = 'short'
     await call(create, 503)
+  })
+})
+
+const requestId = () => randomBytes(16).toString('hex')
+const command = (action, fields) => ({ action, requestId: requestId(), ...fields })
+const limit = (limitCents = plan.cents) =>
+  command('setLimit', { client: plan.client, currency: plan.currency, limitCents })
+const audit = { action: 'audit' }
+
+async function ready(t, count = 1, capacity = 1) {
+  const api = await setup(t)
+  const owner = await api.buyer()
+  const { write, code } = owner
+  const invitations = []
+  const rows = []
+  for (let n = 0; n < count; n++) {
+    const campaignId = String(1000 + n)
+    const { guest } = await write({ action: 'add', plan: { ...plan, campaignId } })
+    invitations.push(guest)
+    rows.push(
+      [plan.accountId, campaignId, plan.name, plan.currency, plan.basis, '5000.00'].join(','),
+    )
+  }
+  await write({ action: 'logout' })
+  for (const invitation of invitations)
+    await api.call({ action: 'decide', ...invitation, decision })
+  await api.call({ action: 'login', code })
+  const csv = [budgets.budgetTemplate.split('\r\n')[0], ...rows].join('\r\n')
+  const checked = await write({ action: 'compare', csv })
+  const checkId = checked.workspace.checks[0].id
+  const policy = limit(capacity * plan.cents)
+  await write(policy)
+  const requests = invitations.map(({ id: campaignId }) =>
+    command('reserve', { campaignId, checkId }),
+  )
+  return { ...api, ...owner, policy, csv, requests, invitations }
+}
+
+describe('Workspace budget release API', { concurrency: availableParallelism() }, () => {
+  it('upgrades a full pre-release workspace without dropping comparisons or overflowing replies', async (t) => {
+    const { write, store, workspaceId, headers, csv, requests, policy, send, call } = await ready(t)
+    const { data, version } = await store.readRegister(workspaceId)
+    delete data.book
+    const [actual] = budgets.parseBudgets(csv)
+    const rows = [
+      actual,
+      ...Array.from({ length: 199 }, (_, i) => ({
+        ...actual,
+        campaignId: String(2000 + i),
+        name: '🎄'.repeat(200),
+      })),
+    ]
+    for (let i = 0; i < 18; i++) engine.reconcile(data, rows, hash('fixture ' + i))
+    assert.ok(data.checks.length < 18 && data.checks.length > 0)
+    assert.ok(Buffer.byteLength(JSON.stringify(data)) <= 3 * 1024 * 1024)
+    await store.writeRegister(workspaceId, data, version)
+    const legacy = await call(load)
+    assert.ok(!Object.hasOwn(legacy.workspace, 'releases'))
+    await write(policy)
+    const response = await send({ ...requests[0], checkId: data.checks[0].id }, headers)
+    assert.equal(response.status, 200)
+    assert.ok((await response.arrayBuffer()).byteLength < 4 * 1024 * 1024)
+    const saved = await store.readRegister(workspaceId)
+    assert.deepEqual(
+      saved.data.checks.map((c) => c.id),
+      data.checks.map((c) => c.id),
+    )
+    assert.equal(saved.data.book.events.length, 2)
+  })
+
+  it('requires the matching owner header for every release operation and signed audit', async (t) => {
+    const { call, buyer, jar } = await setup(t)
+    const { write } = await buyer()
+    const reservationId = requestId()
+    for (const body of [
+      limit(),
+      audit,
+      command('reserve', { campaignId: requestId(), checkId: requestId() }),
+      command('dispatch', { reservationId }),
+      command('cancel', { reservationId }),
+      command('settle', { reservationId, outcome: 'confirmed', reference: 'sample-100' }),
+    ]) {
+      await call(body, 401)
+      await call(body, 401, { [workspaceHeader]: random() })
+    }
+    await write(audit, 409)
+    await write({ ...audit, payload: {} }, 400)
+    await write({ ...limit(), requestId: 'unsafe' }, 400)
+    await write({ ...limit(), remainingCents: 1 }, 400)
+    await write({ ...limit(), limitCents: 1.25 }, 400)
+    jar.clear()
+    await write(limit(), 401)
+    await write(audit, 401)
+  })
+
+  it('enforces a shared cap across six concurrent and individually approved campaigns', async (t) => {
+    const { requests, send, headers, call } = await ready(t, 6, 2)
+    const responses = await Promise.all(requests.map((body) => send(body, headers)))
+    assert.equal(responses.filter((r) => r.status === 200).length, 2)
+    assert.equal(responses.filter((r) => r.status === 409).length, 4)
+    const { workspace } = await call(load)
+    const ledger = workspace.releases
+    assert.equal(ledger.reservations.length, 2)
+    assert.equal(ledger.eventCount, 3)
+    assert.equal(ledger.reservedCents, 2 * plan.cents)
+    assert.equal(ledger.remainingCents, 0)
+    assert.ok(!Object.hasOwn(workspace, 'book'))
+    assert.ok(!Object.hasOwn(workspace, 'links'))
+  })
+
+  it('coalesces concurrent identical requests and never rewrites a replay', async (t) => {
+    const { send, headers, requests, write, store, workspaceId } = await ready(t)
+    const [hold] = requests
+    const results = await Promise.all(Array.from({ length: 8 }, () => send(hold, headers)))
+    assert.ok(results.every((response) => response.status === 200))
+    const values = await Promise.all(results.map((response) => response.json()))
+    const ids = values.map((value) => value.workspace.releases.reservations[0].id)
+    assert.equal(new Set(ids).size, 1)
+    const stored = await store.readRegister(workspaceId)
+    assert.equal(stored.data.book.events.length, 2)
+    await write(hold)
+    await write({ ...hold, campaignId: requestId() }, 409)
+    assert.equal((await store.readRegister(workspaceId)).version, stored.version)
+  })
+
+  it('rechecks the original export after a concurrent one-cent change', async (t) => {
+    const { onNextWrite, write, call, csv, requests } = await ready(t)
+    onNextWrite(async () => {
+      await write({ action: 'compare', csv: csv.replace('5000.00', '5000.01') })
+    })
+    await write(requests[0], 409)
+    const { workspace } = await call(load)
+    assert.equal(workspace.releases.eventCount, 1)
+    assert.equal(workspace.releases.remainingCents, plan.cents)
+    assert.ok(workspace.checks[0].rows[0].reasons.length)
+    await write({ ...requests[0], checkId: workspace.checks[0].id }, 409)
+  })
+
+  it('does not dispatch when the buyer revokes approval during the conditional write', async (t) => {
+    const { onNextWrite, write, call, requests } = await ready(t)
+    const { workspace } = await write(requests[0])
+    const reservationId = workspace.releases.reservations[0].id
+    onNextWrite(async () => {
+      await write({ action: 'revoke', id: requests[0].campaignId })
+    })
+    await write(command('dispatch', { reservationId }), 409)
+    assert.equal((await call(load)).workspace.releases.uncertainCents, 0)
+  })
+
+  it('does not recreate a workspace erased during reservation', async (t) => {
+    const { onNextWrite, write, store, workspaceId, requests, code } = await ready(t)
+    onNextWrite(async () => {
+      await write({ action: 'erase', code })
+    })
+    await write(requests[0], 401)
+    assert.deepEqual((await store.readRegister(workspaceId)).data, { erased: true })
+  })
+
+  it('makes a lost response safe to retry without two holds', async (t) => {
+    const { onNextWrite, write, store, workspaceId, requests } = await ready(t)
+    onNextWrite(async (id, data, version) => {
+      await store.writeRegister(id, data, version)
+      throw new Error('Unknown write outcome')
+    })
+    await write(requests[0], 503)
+    const committed = await store.readRegister(workspaceId)
+    const retry = await write(requests[0])
+    assert.equal(retry.workspace.releases.reservations.length, 1)
+    assert.equal(retry.workspace.releases.remainingCents, 0)
+    assert.equal((await store.readRegister(workspaceId)).version, committed.version)
+  })
+
+  it('keeps uncertain funds unavailable and attests the confirmed balance', async (t) => {
+    const { write, requests, signer, invitations, code, env } = await ready(t, 2)
+    const { workspace } = await write(requests[0])
+    const reservationId = workspace.releases.reservations[0].id
+    const dispatch = command('dispatch', { reservationId })
+    await write(dispatch)
+    const replay = await write(dispatch)
+    assert.equal(replay.workspace.releases.uncertainCents, plan.cents)
+    await write(requests[1], 409)
+    await write(command('cancel', { reservationId }), 409)
+    const settle = command('settle', {
+      reservationId,
+      outcome: 'confirmed',
+      reference: 'Order-2048',
+    })
+    await write(settle)
+    const settled = await write(settle)
+    const ledger = settled.workspace.releases
+    assert.equal(ledger.confirmedCents, plan.cents)
+    assert.equal(ledger.uncertainCents, 0)
+    assert.equal(ledger.remainingCents, 0)
+    assert.equal(ledger.eventCount, 4)
+    const response = await write(audit)
+    assert.deepEqual(Object.keys(response), ['audit'])
+    const signed = response.audit
+    assert.equal(signed.public_key, signer.releasePublicKey())
+    const key = createPublicKey({
+      key: Buffer.from('302a300506032b6570032100' + signer.releasePublicKey(), 'hex'),
+      type: 'spki',
+      format: 'der',
+    })
+    const payload = Buffer.from(proof.canonical(signed.payload))
+    assert.equal(verify(null, payload, key, Buffer.from(signed.signature, 'hex')), true)
+    assert.equal(
+      verify(
+        null,
+        Buffer.concat([payload, Buffer.from(' ')]),
+        key,
+        Buffer.from(signed.signature, 'hex'),
+      ),
+      false,
+    )
+    for (const secret of [code, env.SANTA_SESSION_SECRET, ...invitations.map((i) => i.token)]) {
+      assert.ok(!JSON.stringify(response).includes(secret))
+      assert.ok(!JSON.stringify(settled).includes(secret))
+    }
+  })
+
+  it('allows safe cancellation before dispatch and releases a failed placement after evidence', async (t) => {
+    const { write, requests } = await ready(t, 2)
+    const first = await write(requests[0])
+    const reservationId = first.workspace.releases.reservations[0].id
+    const cancel = command('cancel', { reservationId })
+    await write(cancel)
+    assert.equal((await write(cancel)).workspace.releases.remainingCents, plan.cents)
+    const second = await write(requests[1])
+    const held = second.workspace.releases.reservations.find((r) => r.status === 'reserved')
+    await write(command('dispatch', { reservationId: held.id }))
+    const failed = await write(
+      command('settle', { reservationId: held.id, outcome: 'failed', reference: 'Rejected-128' }),
+    )
+    assert.equal(failed.workspace.releases.remainingCents, plan.cents)
+    assert.equal(failed.workspace.releases.confirmedCents, 0)
   })
 })

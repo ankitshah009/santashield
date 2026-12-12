@@ -38,6 +38,7 @@ import {
   Summary,
 } from './Controls'
 import { Compare, Report } from './Reports'
+import Releases, { type ReleaseControls, saveAudit } from './Releases'
 import s from './workspace.module.css'
 
 type Panel =
@@ -167,8 +168,16 @@ function Welcome({
   )
 }
 
-function Queue({ workspace: w, show }: { workspace: Workspace; show: (panel: Panel) => void }) {
-  const [history, setHistory] = useState(false)
+function Queue({
+  workspace: w,
+  show,
+  controls,
+}: {
+  workspace: Workspace
+  show: (panel: Panel) => void
+  controls: ReleaseControls
+}) {
+  const [tab, setTab] = useState<'approvals' | 'history' | 'releases'>('approvals')
   const [filter, setFilter] = useState('')
   const [query, setQuery] = useState('')
   const rows = w.campaigns.filter(
@@ -202,14 +211,23 @@ function Queue({ workspace: w, show }: { workspace: Workspace; show: (panel: Pan
         </div>
       </div>
       <div className={s.tabs}>
-        <button aria-pressed={!history} onClick={() => setHistory(false)}>
+        <button aria-pressed={tab === 'approvals'} onClick={() => setTab('approvals')}>
           Approvals <span>{w.campaigns.length}</span>
         </button>
-        <button aria-pressed={history} id="history-tab" onClick={() => setHistory(true)}>
-          Comparison history <span>{w.checks.length}</span>
+        <button
+          aria-pressed={tab === 'releases'}
+          id="release-tab"
+          onClick={() => setTab('releases')}
+        >
+          Shared limit {w.releases?.uncertainCents ? <span>Review</span> : null}
+        </button>
+        <button aria-pressed={tab === 'history'} id="history-tab" onClick={() => setTab('history')}>
+          History <span>{w.checks.length}</span>
         </button>
       </div>
-      {history ? (
+      {tab === 'releases' ? (
+        <Releases workspace={w} controls={controls} />
+      ) : tab === 'history' ? (
         <section className={s.table}>
           {!w.checks.length ? (
             <div className={s.empty}>
@@ -295,8 +313,8 @@ function Queue({ workspace: w, show }: { workspace: Workspace; show: (panel: Pan
                   <p>Compare the daily or lifetime budget with the client’s decision.</p>
                 </li>
                 <li>
-                  <b>Keep the evidence</b>
-                  <p>Download the differences and decision for your records.</p>
+                  <b>Stay within the client’s limit</b>
+                  <p>Reserve lifetime budgets across accounts and record launch outcomes.</p>
                 </li>
               </ol>
             </section>
@@ -420,7 +438,7 @@ export default function Register() {
         }
         owner.current = data.workspaceId
         setWork(data.workspace)
-        setError('')
+        if (!auto) setError('')
       } catch (err) {
         if (revision.current !== number) return
         if (err instanceof Issue && err.status === 401) reset()
@@ -442,14 +460,15 @@ export default function Register() {
       if (document.visibilityState === 'visible') void load(true)
     }
     window.addEventListener('focus', refresh)
-    const timer = waiting ? window.setInterval(refresh, 30000) : null
+    const timer =
+      work.releases || waiting ? window.setInterval(refresh, work.releases ? 15000 : 30000) : null
     return () => {
       window.removeEventListener('focus', refresh)
       if (timer) window.clearInterval(timer)
     }
   }, [work, panel, busy, load, waiting])
   async function act(action: Action) {
-    if (locked.current) return
+    if (locked.current) return false
     revision.current++
     locked.current = true
     setError('')
@@ -458,8 +477,9 @@ export default function Register() {
       const data: Reply = await api(action, owner.current)
       if (action.action === 'logout' || action.action === 'erase') {
         reset()
-        return
+        return true
       }
+      if (data.audit) saveAudit(data.audit)
       if (data.workspace) {
         owner.current = data.workspaceId
         setWork(data.workspace)
@@ -469,9 +489,11 @@ export default function Register() {
       else if (action.action === 'compare' && data.workspace?.checks[0])
         show({ kind: 'report', check: data.workspace.checks[0] })
       else show()
+      return true
     } catch (err) {
       if (err instanceof Issue && err.status === 401 && work) reset()
       setError((err as Error).message)
+      return false
     } finally {
       locked.current = false
       setBusy(false)
@@ -528,7 +550,7 @@ export default function Register() {
           </button>
         </div>
         {!panel && <ErrorLine text={error} />}
-        <Queue workspace={work} show={show} />
+        <Queue workspace={work} show={show} controls={{ act, busy, error, clear: close }} />
         <div className={s.foot}>
           Budget checks use uploaded settings. No ads are published, changed or paused.
         </div>
@@ -722,8 +744,9 @@ export default function Register() {
             </p>
             <h3>Delete workspace</h3>
             <p>
-              This permanently removes every request, decision and comparison from this workspace
-              and disables all review links. Download the reports you need first.
+              This permanently removes every request, decision, comparison and launch record from
+              this workspace and disables all review links. Download the reports and signed audit
+              you need first.
             </p>
             <label>
               Enter your access code to confirm

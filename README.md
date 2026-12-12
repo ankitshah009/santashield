@@ -1,40 +1,75 @@
 # SantaShield by Aubric
 
-**Your client approved $5,000. The campaign export says $50,000.**
+**Three campaigns pass review. Only two fit the client’s $5,000 limit.**
 
-SantaShield flags that extra zero before launch. Paid media teams collect client decisions, compare campaign exports and share a report showing what changed.
+In this example, Juniper Travel approves $2,000 each for Lisbon, Kyoto and Sedona across three ad accounts. Two buyers reserve $4,000 for Lisbon and Kyoto. When the platform fails to confirm Lisbon’s launch, can the next buyer use that money for Sedona?
 
-**[Open a workspace ↗](https://santashield.vercel.app/workspace)** · [Try the fictional campaign](https://santashield.vercel.app/) · [Architecture diagram](#architecture) · [Run a two-week pilot](docs/pilot.md)
+SantaShield keeps Lisbon’s $2,000 unavailable until the buyer checks the platform and records the outcome. It tracks approvals, compares campaign exports and gives finance a signed history of reservations and handoffs.
 
-[![The buyer’s workspace shows five approval requests. One of three exported campaigns needs review.](docs/workspace.jpg)](https://santashield.vercel.app/workspace)
+**[Try the three-account example ↗](https://santashield.vercel.app/scenario)** · [Open a workspace](https://santashield.vercel.app/workspace) · [Verify a signed audit](https://santashield.vercel.app/verify) · [Architecture](#architecture) · [Pilot guide](docs/pilot.md)
 
-*Example workspace with fictional clients. The buyer can open the latest report or look up an earlier decision by campaign ID.*
+[![The shared limit shows how much is available for campaign releases and which handoffs still need a decision.](docs/releases.jpg)](https://santashield.vercel.app/scenario)
+
+*Fictional campaign data. Buyers launch ads and check delivery in the ad platform.*
 
 ## Architecture
 
-The client reviews the media plan through a one-use link. The buyer then uploads a fresh export of the ad settings. SantaShield compares each campaign with its approval and flags differences before launch.
+The client reviews a single campaign. The buyer uploads a fresh CSV. The server checks the latest match and remaining capacity before recording a reservation. Finance can verify the signed ledger in a browser or independently with Python.
 
-[![The Next.js workspace compares a client decision with campaign CSV rows, saves encrypted history in private Vercel Blob and returns a report. The separate desktop simulator checks signed creative revisions.](docs/architecture.svg)](docs/architecture.svg)
+[![The Next.js workspace checks client approvals and campaign CSV rows, persists the encrypted release history and signs an audit that Python can verify offline.](docs/architecture.svg)](docs/architecture.svg)
 
-[Open the full diagram](docs/architecture.svg) · [Follow a request through the API](docs/architecture.md#campaign-budget-workspaces) · [Trace desktop signing and settlement](docs/architecture.md#desktop-launch-and-settlement)
+[Open the full diagram](docs/architecture.svg) · [Follow an approval](docs/architecture.md#campaign-budget-workspaces) · [See how allocation works](docs/architecture.md#shared-limit-and-allocation) · [Trace desktop signing](docs/architecture.md#desktop-launch-and-settlement)
 
 ## From a media plan to a launch decision
 
 1. **Request approval.** The buyer pairs the draft’s account and campaign IDs with the budget from the client’s media plan. The client opens a one-use link and approves or declines.
 2. **Compare a fresh CSV.** A match requires both IDs, a current approval and exact agreement on currency, period and amount. Missing approved campaigns get flagged too.
-3. **Resolve exceptions.** The account lead reviews the CSV or JSON report. The buyer corrects the platform settings and checks a new export before launch.
+3. **Set a shared limit.** For one client and currency, the planner finds how many eligible lifetime campaigns fit. The buyer chooses which to reserve. Unused holds expire after ten minutes.
+4. **Record the handoff.** Begin the handoff before acting in the ad platform. An unresolved or confirmed launch counts against the limit. If the buyer records that the campaign never launched, the amount becomes available again.
 
-For a **USD 5,000 lifetime** approval, three exports produce three different decisions.
+Follow the [Juniper walkthrough](https://santashield.vercel.app/scenario) and watch the available budget at each step.
 
-| Export | Finding | Next action |
-| --- | --- | --- |
-| USD 50,000 lifetime | Above budget by USD 45,000 | Correct the extra zero or request a revised approval. |
-| USD 5,000 daily | Budget period changed | Confirm the intended period with the client. |
-| USD 5,000 lifetime | Matched | Continue the usual creative and delivery checks. |
+| Team action | On hold | Awaiting result | Available |
+| --- | ---: | ---: | ---: |
+| Reserve Lisbon and Kyoto | $4,000 | $0 | $1,000 |
+| Begin Lisbon’s launch, receive no reply | $2,000 | $2,000 | $1,000 |
+| Sedona’s $2,000 reservation is declined | $2,000 | $2,000 | $1,000 |
+| Retry the original Lisbon request | $2,000 | $2,000 | $1,000 |
+| Confirm Lisbon never launched | $2,000 | $0 | $3,000 |
+| Reserve Sedona | $4,000 | $0 | $1,000 |
 
-Try the [sample CSV](docs/pilot.md) or use the [read-only Meta exporter](docs/pilot.md#optional-read-only-meta-export). A check covers the submitted snapshot. SantaShield cannot see later platform edits, measure spend or pause a live ad.
+Try the [sample CSV](docs/pilot.md) or the [read-only Meta exporter](docs/pilot.md#optional-read-only-meta-export). The workspace sends the full CSV to the server and stores encrypted comparisons and decisions. It cannot see later platform edits, measure spend or pause a live ad.
 
-The workspace sends the CSV to the server and stores encrypted comparisons and decision details. Reports are unsigned. Link holders supply their own names, so confirm their authority separately. [See retention and access limits](docs/architecture.md#campaign-budget-workspaces).
+## Verify a release
+
+Open the [browser verifier](https://santashield.vercel.app/verify) and choose **Try a fictional example → Change one cent**. Juniper’s audit verifies under a disposable example key. The edited balance fails verification.
+
+1. The buyer chooses **Shared limit → Signed audit** and shares the JSON with finance. Keep the workspace access code private.
+2. Finance opens **Signing key**, confirms the key with the operator separately and selects the signed file. Add an earlier verified audit from the same workspace to check continuity.
+3. Choose **Verify audit** to check the signature, replay the history and recompute balances. Finance can match an original CSV byte for byte against the signed SHA-256 digests and select **Print summary**. **Selected files stay on the device.**
+
+The result covers the server’s records. Check actual launch outcomes with the ad platform. Use a verifier deployment your team trusts or run the [independent Python verifier](docs/architecture.md#verify-a-release) offline. Ordinary comparison reports are unsigned.
+
+<details>
+<summary>Verify an audit from the command line</summary>
+
+Save the download as `release.json` in Downloads. Set `PINNED_KEY` to the independently confirmed [issuer public key](https://santashield.vercel.app/workspace/public-key) in lowercase hex. Run this from the repository root with [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv run --python 3.14 --frozen --no-env-file python -m scripts.verify_release \
+  "$HOME/Downloads/release.json" --public-key "$PINNED_KEY"
+```
+
+Add `--previous "$HOME/Downloads/prior.json"` to check that an earlier verified history is intact.
+
+</details>
+
+<details>
+<summary>See the buyer’s campaign approval queue</summary>
+
+![The buyer’s workspace shows five fictional approval requests. One of three exported campaigns needs review.](docs/workspace.jpg)
+
+</details>
 
 ## Where Aubric fits
 
@@ -92,9 +127,10 @@ For signing, [connect the 1Password CLI](https://www.1password.dev/cli/app-integ
 
 ## What has been verified
 
+- **Hosted workflow in local tests.** Six approved campaigns competed for two slots. [Two reservations succeeded](site/tests/register-api.test.mjs) and four were declined. Eight simultaneous copies of one request created one reservation. The [allocator](site/tests/allocate.test.mjs) matched exhaustive search on 2,048 small cases.
 - **Live providers on desktop.** Grok drafted an edit. The operator used a key from 1Password to authorize the matching $5,000 revision. A one-cent edit paused the simulator. A separate finance signature verified after recovery.
 - **Synthetic drills.** The publisher passed 512 checks across 32 campaigns. An 18-process exercise recovered a missing receipt and finished with 128 simulated placements totaling $4,992. Two unchanged exports passed and eight altered exports failed. [Reproduce the results](docs/architecture.md#reproduce-the-evidence) or [inspect CI](.github/workflows/verify.yml).
-- **Still to validate.** The Meta adapter uses mocked responses in tests. A live account comparison and an agency pilot are needed to measure coverage and business impact. The $45,000 difference above is fictional.
+- **Still to validate.** The Meta adapter uses mocked responses in tests. A live account comparison and an agency pilot are needed to measure coverage and business impact. All example budgets are fictional.
 
 Built for [Santa’s Agenthon](https://luma.com/1password-hra2). The [original workshop](docs/pitch.md) runs with `./demo` or `./demo local local` for the [offline exercise](http://127.0.0.1:8125).
 
