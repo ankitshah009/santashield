@@ -296,12 +296,28 @@ export default function Grok() {
             <span>1</span> Add SantaShield once
           </h3>
           <p>
-            In Grok Bot desktop, choose <b>Connect apps → Add a custom connector</b>. Select{' '}
-            <b>Remote HTTPS</b>, enter this URL and choose <b>Add plugin</b>. Leave authentication
-            empty.
+            In Grok Bot desktop, choose <b>Connect apps → Add a custom connector</b>. Enter these
+            settings and choose <b>Add plugin</b>.
           </p>
+          <dl className={s.settings}>
+            <div>
+              <dt>Name</dt>
+              <dd>SantaShield</dd>
+            </div>
+            <div>
+              <dt>Type</dt>
+              <dd>Remote HTTPS</dd>
+            </div>
+            <div>
+              <dt>Authentication</dt>
+              <dd>Leave blank</dd>
+            </div>
+          </dl>
           <div className={s.url}>
-            <code>{endpoint}</code>
+            <div>
+              <span>Server URL</span>
+              <code>{endpoint}</code>
+            </div>
             <CopyButton label="Copy URL" value={endpoint} />
           </div>
           <h3>

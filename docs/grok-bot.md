@@ -4,6 +4,8 @@ Evergreen Toys quoted **$500 for 100 toys**. The total at checkout is still $500
 
 [Open the SantaShield demo](https://santashield.vercel.app/grok) to copy the connector URL and prompt or test a tool directly. The page calls the MCP server. To see Grok Bot make the call, connect it below.
 
+[![SantaShield flags a one-digit payee change beside the settings and prompt for Grok Bot.](grok-bot.jpg)](https://santashield.vercel.app/grok)
+
 ## Connect once
 
 In the [Grok Bot desktop app](https://docs.grok.com/grok-bot/computer-and-apps), open **Connect apps → Add a custom connector**. Enter **SantaShield**, select **Remote HTTPS**, paste the server URL and choose **Add plugin**.
@@ -34,6 +36,18 @@ Expect **BLOCKED** for $50,000 against $5,000 approved, a $45,000 difference. Th
 ## Verify the call
 
 Enable **Developer mode** in Grok Bot desktop settings and open **View logs**. Check for a successful `tools/call` with the requested tool and scenario. A chat answer alone cannot establish that the tool ran. If the team blocks custom connectors, ask the administrator about the MCP policy. [Grok Bot documents the supported transports and logs](https://docs.grok.com/grok-bot/mcp).
+
+## Reproduce the Grok API check
+
+On December 12, 2026, a live Grok 4.7 request made one [remote MCP call](https://docs.grok.com/developers/tools/remote-mcp) to the public deployment. The tool reported a changed payee on NP-042. The approved account was `NP-1225`, checkout proposed `NP-1226` and the decision was `BLOCKED`. The tool also reported `synthetic: true` and `executed: false`.
+
+To repeat this optional test, set `XAI_API_KEY` in your shell or in the ignored root `.env`. Run this command from the repository root. It uses xAI credits.
+
+```bash
+uv run --python 3.14 --frozen --no-env-file python -m scripts.check_grok --live
+```
+
+The [checker](../scripts/check_grok.py) requires a completed response with a single matching tool call, the expected arguments and a direct result containing the exact account change. Model prose alone fails. This verifies the Grok API path. Check the native Grok Bot logs separately when you send the prompt in the app.
 
 ## Try the signed handoff
 

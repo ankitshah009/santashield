@@ -24,6 +24,15 @@ Santa approved 100 toys for $500. The invoice still says $500. One digit in the 
 
 Switch to **Ad budget** to repeat the check with a campaign that went from $5,000 to $50,000. The [two tools](site/lib/grok-tools.ts) use fictional examples and share the comparison code with the website. They cannot place orders, launch ads or access private records. The [connection guide](docs/grok-bot.md) covers the prompts, the tool responses and the separate desktop signing step with 1Password.
 
+**Verified on the public endpoint.** Grok 4.7 called `check_gift_order` through the xAI Responses API. The returned tool record showed `BLOCKED` for the change from `NP-1225` to `NP-1226`, with no payment sent. [Reproduce the call](docs/grok-bot.md#reproduce-the-grok-api-check). The native Grok Bot app requires a separate sign-in and connector setup.
+
+<details>
+<summary>See the changed payee and the Grok Bot connection settings</summary>
+
+[![The synthetic order was blocked because the payment account changed by one digit. Grok Bot connector settings and the sample request appear beside the result.](docs/grok-bot.jpg)](https://santashield.vercel.app/grok)
+
+</details>
+
 ## Why personal agents need to verify actions
 
 **“Buy one $48 birthday gift for my niece and send it to her home.”** The agent signs in to the right store. The cart still says $48. At checkout, the store has filled in your old address. A spending limit would let the order through.

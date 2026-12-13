@@ -269,6 +269,29 @@
   font-weight: 620;
   color: #293851;
 }
+.settings {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 14px 0;
+}
+.settings dt,
+.url span {
+  display: block;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--muted);
+}
+.settings dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+  font-size: 15px;
+}
+.url > div {
+  min-width: 0;
+  padding-block: 5px;
+}
 .url {
   justify-content: space-between;
   background: #f6f8fb;
@@ -282,7 +305,7 @@
 .url code {
   font-size: 13px;
   overflow-wrap: anywhere;
-  padding: 5px 0;
+  user-select: text;
 }
 .copy {
   font-size: 14px;
